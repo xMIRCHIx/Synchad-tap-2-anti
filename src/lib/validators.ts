@@ -43,11 +43,18 @@ export const optionalUrlSchema = z
 
 export const productTypeSchema = z.enum([
   "google_review",
+  "website",
   "visiting_card",
   "instagram",
   "menu",
   "whatsapp",
   "payment",
+  "youtube",
+  "facebook",
+  "linkedin",
+  "maps",
+  "portfolio",
+  "wifi",
   "custom",
 ]);
 

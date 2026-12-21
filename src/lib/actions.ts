@@ -83,36 +83,51 @@ export async function createProductAction(input: unknown) {
   const payload = parsed.data;
   const customerId = payload.customer_id ? payload.customer_id : null;
 
-  const { data, error } = await supabase
+  const insertRow = {
+    product_code,
+    qr_short_code,
+    nfc_short_code,
+    name: payload.name,
+    product_type: payload.product_type,
+    status: payload.status,
+    use_separate_urls: payload.use_separate_urls,
+    destination_url: payload.destination_url || null,
+    qr_url: payload.qr_url || null,
+    nfc_url: payload.nfc_url || null,
+    customer_id: customerId,
+    selling_price: payload.selling_price,
+    cost_price: payload.cost_price,
+    amount_paid:
+      payload.payment_status === "paid"
+        ? payload.selling_price
+        : payload.payment_status === "unpaid"
+          ? 0
+          : payload.amount_paid,
+    payment_status: payload.payment_status,
+    qr_config: settings?.default_qr_config ?? null,
+    notes: payload.notes || null,
+  };
+
+  let { data, error } = await supabase
     .from("products")
-    .insert({
-      product_code,
-      qr_short_code,
-      nfc_short_code,
-      name: payload.name,
-      product_type: payload.product_type,
-      status: payload.status,
-      use_separate_urls: payload.use_separate_urls,
-      destination_url: payload.destination_url || null,
-      qr_url: payload.qr_url || null,
-      nfc_url: payload.nfc_url || null,
-      customer_id: customerId,
-      selling_price: payload.selling_price,
-      cost_price: payload.cost_price,
-      amount_paid:
-        payload.payment_status === "paid"
-          ? payload.selling_price
-          : payload.payment_status === "unpaid"
-            ? 0
-            : payload.amount_paid,
-      payment_status: payload.payment_status,
-      qr_config: settings?.default_qr_config ?? null,
-      notes: payload.notes || null,
-    })
+    .insert(insertRow)
     .select()
     .single();
 
-  if (error) return { error: error.message };
+  // Graceful fallback if DB still has legacy product_type CHECK constraint (before running 0002_product_types.sql)
+  if (error && error.message.includes("product_type_check")) {
+    const tag = `[${payload.product_type.replace(/_/g, " ")}]`;
+    const mergedNotes = insertRow.notes ? `${tag} ${insertRow.notes}` : tag;
+    const retry = await supabase
+      .from("products")
+      .insert({ ...insertRow, product_type: "custom", notes: mergedNotes })
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error || !data) return { error: error?.message || "Failed to create product" };
 
   if (payload.destination_url || payload.qr_url || payload.nfc_url) {
     await supabase.from("url_change_logs").insert({
@@ -287,7 +302,14 @@ export async function updateProductDetailsAction(
   const patch: Record<string, unknown> = { ...values };
   if (patch.customer_id === "") patch.customer_id = null;
 
-  const { error } = await supabase.from("products").update(patch).eq("id", productId);
+  let { error } = await supabase.from("products").update(patch).eq("id", productId);
+  if (error && error.message.includes("product_type_check") && typeof patch.product_type === "string") {
+    const retry = await supabase
+      .from("products")
+      .update({ ...patch, product_type: "custom" })
+      .eq("id", productId);
+    error = retry.error;
+  }
   if (error) return { error: error.message };
 
   revalidatePath(`/products/${productId}`);
@@ -428,7 +450,7 @@ export async function createBatchAction(input: unknown) {
   const supabase = createSupabaseAdminClient();
   const payload = parsed.data;
 
-  const { data, error } = await supabase.rpc("generate_product_batch", {
+  let { data, error } = await supabase.rpc("generate_product_batch", {
     p_batch_name: payload.batch_name,
     p_product_type: payload.product_type,
     p_quantity: payload.quantity,
@@ -438,6 +460,23 @@ export async function createBatchAction(input: unknown) {
     p_notes: payload.notes || null,
     p_destination_url: payload.destination_url || null,
   });
+
+  if (error && error.message.includes("product_type_check")) {
+    const tag = `[${payload.product_type.replace(/_/g, " ")}]`;
+    const mergedNotes = payload.notes ? `${tag} ${payload.notes}` : tag;
+    const retry = await supabase.rpc("generate_product_batch", {
+      p_batch_name: payload.batch_name,
+      p_product_type: "custom",
+      p_quantity: payload.quantity,
+      p_name_prefix: payload.name_prefix || null,
+      p_unit_cost: payload.unit_cost,
+      p_selling_price: payload.selling_price,
+      p_notes: mergedNotes,
+      p_destination_url: payload.destination_url || null,
+    });
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) return { error: error.message };
 

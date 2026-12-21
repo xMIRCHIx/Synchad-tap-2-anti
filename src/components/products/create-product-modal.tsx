@@ -24,6 +24,7 @@ export function CreateProductModal({
 
   const [name, setName] = React.useState("");
   const [productType, setProductType] = React.useState<ProductType>("google_review");
+  const [customLabel, setCustomLabel] = React.useState("");
   const [useSeparateUrls, setUseSeparateUrls] = React.useState(false);
   const [destinationUrl, setDestinationUrl] = React.useState("");
   const [qrUrl, setQrUrl] = React.useState("");
@@ -65,7 +66,10 @@ export function CreateProductModal({
         cost_price: Number(costPrice) || 0,
         payment_status: paymentStatus,
         amount_paid: Number(amountPaid) || 0,
-        notes,
+        notes:
+          productType === "custom" && customLabel.trim()
+            ? `[${customLabel.trim()}] ${notes}`.trim()
+            : notes,
       });
 
       if (res.error || !res.data) {
@@ -125,6 +129,18 @@ export function CreateProductModal({
             </Select>
           </div>
         </div>
+
+        {productType === "custom" && (
+          <div>
+            <Label htmlFor="p-custom-label">Custom category label (optional)</Label>
+            <Input
+              id="p-custom-label"
+              value={customLabel}
+              onChange={(e) => setCustomLabel(e.target.value)}
+              placeholder="e.g., Salon Booking, Telegram Group, App Download, PDF Brochure..."
+            />
+          </div>
+        )}
 
         {/* Destination section */}
         <div className="rounded-xl border border-border bg-surface-muted/40 p-4 space-y-3">
