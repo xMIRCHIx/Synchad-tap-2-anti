@@ -249,6 +249,7 @@ $$;
 create or replace function public.generate_short_code(p_length integer default 7)
 returns text
 language plpgsql
+set search_path = public, extensions
 as $$
 declare
   chars text := 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -324,7 +325,7 @@ create or replace function public.generate_product_batch(
 returns table (batch_id uuid, created_count integer)
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_batch_id uuid;

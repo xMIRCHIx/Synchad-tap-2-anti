@@ -451,8 +451,148 @@ export async function applyQrConfigToBatchAction(batchId: string, config: QrConf
   return { ok: true, count: count ?? 0 };
 }
 
+async function createBatchFallbackInNode(
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
+  adminId: string,
+  payload: {
+    batch_name: string;
+    product_type: ProductType;
+    quantity: number;
+    name_prefix: string;
+    unit_cost: number;
+    selling_price: number;
+    destination_url: string;
+    notes: string;
+  }
+) {
+  const [settingsRes, existingRes] = await Promise.all([
+    supabase
+      .from("workspace_settings")
+      .select("product_prefix, default_qr_config")
+      .eq("id", 1)
+      .maybeSingle(),
+    supabase.from("products").select("product_code, qr_short_code, nfc_short_code"),
+  ]);
+
+  const prefix = (settingsRes.data?.product_prefix?.trim() || "TS").toUpperCase();
+  const defaultQrConfig = settingsRes.data?.default_qr_config ?? null;
+  const usedShortCodes = new Set<string>();
+  const usedProductCodes = new Set<string>();
+  let maxSeq = 0;
+  const prefixRe = new RegExp(`^${prefix}-(\\d+)$`, "i");
+
+  for (const row of existingRes.data ?? []) {
+    if (row.qr_short_code) usedShortCodes.add(row.qr_short_code);
+    if (row.nfc_short_code) usedShortCodes.add(row.nfc_short_code);
+    if (row.product_code) {
+      usedProductCodes.add(row.product_code);
+      const m = prefixRe.exec(row.product_code);
+      if (m) {
+        const n = Number(m[1]);
+        if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+      }
+    }
+  }
+
+  const pickShortCode = () => {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const candidate = generateShortCode(7);
+      if (!usedShortCodes.has(candidate)) {
+        usedShortCodes.add(candidate);
+        return candidate;
+      }
+    }
+    const longer = generateShortCode(9);
+    usedShortCodes.add(longer);
+    return longer;
+  };
+
+  const pickProductCode = () => {
+    let candidate = "";
+    do {
+      maxSeq += 1;
+      candidate = `${prefix}-${String(maxSeq).padStart(4, "0")}`;
+    } while (usedProductCodes.has(candidate));
+    usedProductCodes.add(candidate);
+    return candidate;
+  };
+
+  const batchInsert = {
+    name: payload.batch_name.trim(),
+    product_type: payload.product_type,
+    quantity: payload.quantity,
+    unit_cost: Math.max(0, payload.unit_cost || 0),
+    default_selling_price: Math.max(0, payload.selling_price || 0),
+    notes: payload.notes.trim() || null,
+    created_by: adminId,
+  };
+
+  let { data: batchRow, error: batchErr } = await supabase
+    .from("batches")
+    .insert(batchInsert)
+    .select("id")
+    .single();
+
+  let effectiveType: ProductType = payload.product_type;
+  let effectiveNotes = payload.notes.trim() || null;
+
+  if (batchErr && batchErr.message.includes("product_type_check")) {
+    const tag = `[${payload.product_type.replace(/_/g, " ")}]`;
+    effectiveType = "custom";
+    effectiveNotes = effectiveNotes ? `${tag} ${effectiveNotes}` : tag;
+    const retry = await supabase
+      .from("batches")
+      .insert({ ...batchInsert, product_type: "custom", notes: effectiveNotes })
+      .select("id")
+      .single();
+    batchRow = retry.data;
+    batchErr = retry.error;
+  }
+
+  if (batchErr || !batchRow) {
+    return { error: batchErr?.message || "Failed to create batch." };
+  }
+
+  const label =
+    payload.name_prefix.trim() ||
+    payload.product_type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+  const destUrl = payload.destination_url.trim() || null;
+  const rows = Array.from({ length: payload.quantity }, (_, i) => ({
+    product_code: pickProductCode(),
+    qr_short_code: pickShortCode(),
+    nfc_short_code: pickShortCode(),
+    name: `${label} #${i + 1}`,
+    product_type: effectiveType,
+    status: "active" as const,
+    use_separate_urls: false,
+    destination_url: destUrl,
+    batch_id: batchRow.id,
+    cost_price: Math.max(0, payload.unit_cost || 0),
+    selling_price: Math.max(0, payload.selling_price || 0),
+    amount_paid: 0,
+    payment_status: "unpaid" as const,
+    qr_config: defaultQrConfig,
+    notes: effectiveNotes,
+  }));
+
+  // Bulk insert in chunks of 100 for reliability up to 500 units
+  for (let i = 0; i < rows.length; i += 100) {
+    const chunk = rows.slice(i, i + 100);
+    const { error: insertErr } = await supabase.from("products").insert(chunk);
+    if (insertErr) {
+      // Roll back partial rows + batch row cleanly
+      await supabase.from("products").delete().eq("batch_id", batchRow.id);
+      await supabase.from("batches").delete().eq("id", batchRow.id);
+      return { error: insertErr.message };
+    }
+  }
+
+  return { data: { batch_id: batchRow.id as string, created_count: payload.quantity } };
+}
+
 export async function createBatchAction(input: unknown) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const parsed = createBatchSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message || "Invalid batch details." };
@@ -487,6 +627,23 @@ export async function createBatchAction(input: unknown) {
     });
     data = retry.data;
     error = retry.error;
+  }
+
+  // Automatic fallback when Supabase pgcrypto lives in `extensions` schema and RPC lacks it in search_path
+  if (error && error.message.includes("gen_random_bytes")) {
+    const fallback = await createBatchFallbackInNode(supabase, admin.id, {
+      batch_name: payload.batch_name,
+      product_type: payload.product_type,
+      quantity: payload.quantity,
+      name_prefix: payload.name_prefix || "",
+      unit_cost: payload.unit_cost,
+      selling_price: payload.selling_price,
+      destination_url: payload.destination_url || "",
+      notes: payload.notes || "",
+    });
+    if (fallback.error || !fallback.data) return { error: fallback.error || "Batch generation failed." };
+    revalidateAll();
+    return { data: fallback.data };
   }
 
   if (error) return { error: error.message };
