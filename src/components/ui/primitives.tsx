@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Check, Copy, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -53,7 +53,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "inline-flex shrink-0 cursor-pointer items-center justify-center font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97]",
+          "inline-flex shrink-0 cursor-pointer items-center justify-center font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97]",
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],
           className
@@ -75,7 +75,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "flex h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground placeholder:text-muted/70 transition-all duration-150 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground placeholder:text-muted/70 transition-colors duration-100 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
@@ -91,7 +91,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "flex h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-all duration-150 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground transition-colors duration-100 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
@@ -213,8 +213,8 @@ export function Modal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            className="fixed inset-0 bg-black/55 backdrop-blur-[3px]"
+            transition={{ duration: 0.12 }}
+            className="fixed inset-0 bg-black/60"
             onClick={onClose}
           />
           <motion.div
@@ -356,7 +356,7 @@ export function CopyIconButton({
 }
 
 /**
- * Smooth animated numeric counter for KPIs.
+ * Crisp instant numeric formatter for KPIs (zero spring re-render overhead on mobile).
  */
 export function AnimatedNumber({
   value,
@@ -369,25 +369,11 @@ export function AnimatedNumber({
   suffix?: string;
   decimals?: number;
 }) {
-  const mv = useMotionValue(0);
-  const spring = useSpring(mv, { stiffness: 90, damping: 20, mass: 0.7 });
-  const [display, setDisplay] = React.useState(0);
-
-  React.useEffect(() => {
-    mv.set(Number.isFinite(value) ? value : 0);
-  }, [value, mv]);
-
-  React.useEffect(() => {
-    const unsub = spring.on("change", (latest) => {
-      setDisplay(latest);
-    });
-    return () => unsub();
-  }, [spring]);
-
+  const safe = Number.isFinite(value) ? value : 0;
   const formatted = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: decimals,
     minimumFractionDigits: decimals,
-  }).format(decimals === 0 ? Math.round(display) : display);
+  }).format(decimals === 0 ? Math.round(safe) : safe);
 
   return (
     <span className="tabular-nums">

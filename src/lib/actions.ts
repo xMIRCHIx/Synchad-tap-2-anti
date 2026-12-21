@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { requireAdmin } from "@/lib/supabase/auth";
+import { invalidateWorkspaceSettingsCache, requireAdmin } from "@/lib/supabase/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   createBatchSchema,
@@ -341,6 +341,7 @@ export async function deleteProductsAction(ids: string[]) {
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase.from("products").delete().in("id", ids);
   if (error) return { error: error.message };
+  invalidateWorkspaceSettingsCache();
   revalidateAll();
   return { ok: true };
 }
@@ -371,6 +372,7 @@ export async function bulkUpdateProductsAction(
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase.from("products").update(cleanPatch).in("id", ids);
   if (error) return { error: error.message };
+  invalidateWorkspaceSettingsCache();
   revalidateAll();
   return { ok: true };
 }
@@ -499,6 +501,7 @@ export async function deleteBatchAction(batchId: string, deleteProducts = false)
   }
   const { error } = await supabase.from("batches").delete().eq("id", batchId);
   if (error) return { error: error.message };
+  invalidateWorkspaceSettingsCache();
   revalidateAll();
   return { ok: true };
 }
@@ -546,6 +549,7 @@ export async function deleteCustomerAction(customerId: string) {
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase.from("customers").delete().eq("id", customerId);
   if (error) return { error: error.message };
+  invalidateWorkspaceSettingsCache();
   revalidateAll();
   return { ok: true };
 }
@@ -652,6 +656,7 @@ export async function updateWorkspaceSettingsAction(values: {
     });
 
   if (error) return { error: error.message };
+  invalidateWorkspaceSettingsCache();
   revalidateAll();
   return { ok: true };
 }
@@ -905,6 +910,7 @@ export async function bulkResetProductStatsAction(ids: string[]) {
     .update({ qr_scan_count: 0, nfc_tap_count: 0, last_scanned_at: null })
     .in("id", ids);
   if (error) return { error: error.message };
+  invalidateWorkspaceSettingsCache();
   revalidateAll();
   return { ok: true };
 }

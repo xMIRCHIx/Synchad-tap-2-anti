@@ -85,7 +85,6 @@ export function CreateProductModal({
       setNfcUrl("");
       setNotes("");
       router.push(`/products/${res.data.id}`);
-      router.refresh();
     } finally {
       setLoading(false);
     }

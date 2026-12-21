@@ -29,7 +29,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  let response = NextResponse.next({ request });
+  // Always strip any client-supplied internal header to prevent spoofing
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-tapsync-uid");
+
+  const cookiesToApply: { name: string; value: string; options?: Record<string, unknown> }[] = [];
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -41,30 +45,36 @@ export async function proxy(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, {
-              ...options,
-              ...SESSION_COOKIE_OPTIONS,
-            })
-          );
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value);
+            cookiesToApply.push({ name, value, options });
+          });
         },
       },
     }
   );
 
-  // Fast JWT claims check (verifies locally for asymmetric keys; refreshes expired tokens automatically)
+  // Verify JWT claims once here (refreshes expired access tokens automatically)
   const { data } = await supabase.auth.getClaims();
-  const isAuthenticated = Boolean(data?.claims?.sub);
+  const userId = data?.claims?.sub;
 
-  if (!isAuthenticated) {
+  if (!userId) {
     const loginUrl = new URL("/login", request.url);
     if (pathname !== "/") {
       loginUrl.searchParams.set("next", pathname);
     }
     return NextResponse.redirect(loginUrl);
   }
+
+  // Forward verified userId so DashboardLayout skips a redundant second Auth round-trip
+  requestHeaders.set("x-tapsync-uid", userId);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  cookiesToApply.forEach(({ name, value, options }) =>
+    response.cookies.set(name, value, {
+      ...options,
+      ...SESSION_COOKIE_OPTIONS,
+    })
+  );
 
   return response;
 }

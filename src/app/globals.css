@@ -159,10 +159,12 @@ a,
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Architectural subtle dot canvas */
-.bg-canvas-dots {
-  background-image: radial-gradient(var(--border) 1px, transparent 1px);
-  background-size: 22px 22px;
+/* Architectural subtle dot canvas — desktop only so mobile scrolling stays 60fps */
+@media (min-width: 1024px) {
+  .bg-canvas-dots {
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
 }
 
 .tabular-nums {
@@ -171,15 +173,30 @@ a,
 
 .card-elevated {
   box-shadow: var(--shadow-card);
-  transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-interactive {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease;
 }
 
 .card-interactive:hover {
   box-shadow: var(--shadow-card-hover);
   border-color: var(--border-strong);
   transform: translateY(-1px);
+}
+
+@keyframes nav-bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.animate-nav-bar {
+  animation: nav-bar-slide 0.9s ease-in-out infinite;
 }
 
 @keyframes radar-ping {

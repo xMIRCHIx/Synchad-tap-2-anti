@@ -67,6 +67,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [cmdOpen, setCmdOpen] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
+  const [navLoading, setNavLoading] = React.useState(false);
 
   const isDark = mounted && resolvedTheme === "dark";
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
@@ -74,6 +75,16 @@ export function AppShell({
   React.useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Clear instant progress bar as soon as route changes
+  React.useEffect(() => {
+    setNavLoading(false);
+  }, [pathname]);
+
+  const handleNavClick = (href: string) => {
+    if (href !== pathname) setNavLoading(true);
+    setMobileOpen(false);
+  };
 
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -99,8 +110,7 @@ export function AppShell({
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
     toast.success("Signed out");
-    router.push("/login");
-    router.refresh();
+    router.replace("/login");
   }
 
   const initials = (admin.full_name || admin.email || "A")
@@ -159,37 +169,26 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
-              prefetch={true}
-              onClick={() => setMobileOpen(false)}
+              onClick={() => handleNavClick(item.href)}
               title={collapsed && !isMobile ? item.label : undefined}
               className={cn(
-                "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-150",
+                "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-100",
                 collapsed && !isMobile && "justify-center px-0",
-                active ? "text-accent" : "text-muted hover:text-foreground"
+                active ? "bg-accent-soft text-accent border border-accent/15" : "text-muted hover:bg-surface-muted/80 hover:text-foreground border border-transparent"
               )}
             >
-              {active && (
-                <motion.span
-                  layoutId={isMobile ? "nav-active-mobile" : "nav-active-desktop"}
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-accent-soft border border-accent/15"
-                />
-              )}
-              {!active && (
-                <span className="absolute inset-0 rounded-xl bg-transparent transition-colors group-hover:bg-surface-muted/80" />
-              )}
               <Icon
                 className={cn(
-                  "relative z-10 h-4.5 w-4.5 shrink-0 transition-transform duration-150 group-hover:scale-105",
+                  "h-4.5 w-4.5 shrink-0",
                   active ? "text-accent" : "text-muted group-hover:text-foreground"
                 )}
                 strokeWidth={active ? 2.15 : 1.75}
               />
               {(!collapsed || isMobile) && (
-                <span className="relative z-10 truncate">{item.label}</span>
+                <span className="truncate">{item.label}</span>
               )}
               {active && (!collapsed || isMobile) && (
-                <span className="relative z-10 ml-auto h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]" />
+                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
               )}
             </Link>
           );
@@ -286,6 +285,14 @@ export function AppShell({
   return (
     <div className="flex min-h-screen bg-background bg-canvas-dots">
       <SessionKeepAlive />
+      {navLoading && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 right-0 left-0 z-[100] h-[2.5px] overflow-hidden bg-accent/15 pointer-events-none"
+        >
+          <div className="h-full w-1/3 bg-accent animate-nav-bar" />
+        </div>
+      )}
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -324,7 +331,7 @@ export function AppShell({
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sleek Unified Topbar */}
-        <header className="sticky top-0 z-30 flex h-14 sm:h-15 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:bg-surface/90 lg:px-8 lg:backdrop-blur-sm safe-pt">
+        <header className="sticky top-0 z-30 flex h-14 sm:h-15 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-8 safe-pt">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -373,10 +380,7 @@ export function AppShell({
               title="HTTP 307 no-store redirect engine active"
               className="hidden items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 md:inline-flex"
             >
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
               307 Live
             </div>
 
@@ -434,18 +438,14 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={true}
+                onClick={() => handleNavClick(item.href)}
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium active:scale-95",
                   active ? "text-accent" : "text-muted"
                 )}
               >
                 {active && (
-                  <motion.span
-                    layoutId="mobile-bottom-active"
-                    transition={{ type: "spring", stiffness: 500, damping: 36 }}
-                    className="absolute top-0 h-0.5 w-8 rounded-full bg-accent"
-                  />
+                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-accent" />
                 )}
                 <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
                 <span className="truncate">{item.label}</span>

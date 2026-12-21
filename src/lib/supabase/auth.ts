@@ -1,38 +1,87 @@
 import "server-only";
 import { cache } from "react";
+import { headers } from "next/headers";
 import { createSupabaseServerClient } from "./server";
 import { createSupabaseAdminClient } from "./admin";
 import type { AdminUser, WorkspaceSettings } from "@/types/database";
 import { DEFAULT_QR_CONFIG } from "@/lib/constants";
 
-// Cached per server request so layout + page share a single auth check
-export const getAuthenticatedAdmin = cache(async (): Promise<AdminUser | null> => {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+// Short-lived in-memory caches on warm server instances (eliminates redundant DB hits across tab switches)
+const CACHE_TTL_MS = 60_000;
+const g = globalThis as typeof globalThis & {
+  __tapsyncAdminCache?: Map<string, { data: AdminUser; exp: number }>;
+  __tapsyncSettingsCache?: { data: WorkspaceSettings; exp: number };
+};
+if (!g.__tapsyncAdminCache) g.__tapsyncAdminCache = new Map();
 
-  if (!userId) return null;
+export function invalidateWorkspaceSettingsCache() {
+  g.__tapsyncSettingsCache = undefined;
+}
 
-  const { data: admin } = await supabase
+export function invalidateAdminCache(userId?: string) {
+  if (userId) g.__tapsyncAdminCache?.delete(userId);
+  else g.__tapsyncAdminCache?.clear();
+}
+
+async function fetchAdminById(userId: string): Promise<AdminUser | null> {
+  const cached = g.__tapsyncAdminCache?.get(userId);
+  if (cached && cached.exp > Date.now()) {
+    return cached.data;
+  }
+
+  const adminClient = createSupabaseAdminClient();
+  const { data: admin } = await adminClient
     .from("admin_users")
     .select("*")
     .eq("id", userId)
     .maybeSingle();
 
   if (!admin) return null;
-  return admin as AdminUser;
+  const typed = admin as AdminUser;
+  g.__tapsyncAdminCache?.set(userId, { data: typed, exp: Date.now() + CACHE_TTL_MS });
+  return typed;
+}
+
+// Cached per server request AND reuses verified user ID set by proxy.ts (prevents double Auth round-trip)
+export const getAuthenticatedAdmin = cache(async (): Promise<AdminUser | null> => {
+  try {
+    const hdrs = await headers();
+    const verifiedUid = hdrs.get("x-tapsync-uid");
+    if (verifiedUid) {
+      return await fetchAdminById(verifiedUid);
+    }
+  } catch {
+    // Fallback to cookie verification outside normal request header context
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return null;
+  return await fetchAdminById(userId);
 });
 
+// Strict fresh check for mutations / Server Actions (never trusts proxy header shortcut)
 export async function requireAdmin(): Promise<AdminUser> {
-  const admin = await getAuthenticatedAdmin();
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) {
+    throw new Error("Unauthorized: Admin access required.");
+  }
+  const admin = await fetchAdminById(userId);
   if (!admin) {
     throw new Error("Unauthorized: Admin access required.");
   }
   return admin;
 }
 
-// Cached per server request so layout + page share workspace settings
+// Cached per server request + 60s warm-instance TTL (invalidated immediately on Settings save)
 export const getWorkspaceSettings = cache(async (): Promise<WorkspaceSettings> => {
+  if (g.__tapsyncSettingsCache && g.__tapsyncSettingsCache.exp > Date.now()) {
+    return g.__tapsyncSettingsCache.data;
+  }
+
   try {
     const adminClient = createSupabaseAdminClient();
     const { data } = await adminClient
@@ -40,7 +89,11 @@ export const getWorkspaceSettings = cache(async (): Promise<WorkspaceSettings> =
       .select("*")
       .eq("id", 1)
       .maybeSingle();
-    if (data) return data as WorkspaceSettings;
+    if (data) {
+      const typed = data as WorkspaceSettings;
+      g.__tapsyncSettingsCache = { data: typed, exp: Date.now() + CACHE_TTL_MS };
+      return typed;
+    }
   } catch {
     // Return fallback settings before initial SQL migration is run
   }

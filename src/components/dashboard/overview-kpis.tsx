@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   TrendingUp,
   Wallet,
@@ -124,37 +123,30 @@ export function OverviewKpiGrid({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((kpi, idx) => {
+      {cards.map((kpi) => {
         const Icon = kpi.icon;
         return (
-          <motion.div
-            key={kpi.label}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.05, duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <Link href={kpi.href} className="block group">
-              <Card interactive className="relative overflow-hidden p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted">{kpi.label}</span>
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105 ${kpi.accent}`}
-                  >
-                    <Icon className="h-4 w-4" strokeWidth={2} />
-                  </div>
+          <Link key={kpi.label} href={kpi.href} className="block group">
+            <Card interactive className="relative overflow-hidden p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted">{kpi.label}</span>
+                <div
+                  className={`flex h-8 w-8 items-center justify-center rounded-xl border ${kpi.accent}`}
+                >
+                  <Icon className="h-4 w-4" strokeWidth={2} />
                 </div>
+              </div>
 
-                <div className="mt-3 flex items-end justify-between gap-2">
-                  <div className="text-2xl font-semibold tracking-tight text-foreground">
-                    <AnimatedNumber value={kpi.value} prefix={kpi.prefix} />
-                  </div>
-                  <MiniSparkline values={kpi.spark} color={kpi.color} />
+              <div className="mt-3 flex items-end justify-between gap-2">
+                <div className="text-2xl font-semibold tracking-tight text-foreground">
+                  <AnimatedNumber value={kpi.value} prefix={kpi.prefix} />
                 </div>
+                <MiniSparkline values={kpi.spark} color={kpi.color} />
+              </div>
 
-                <div className="mt-2 text-xs text-muted tabular-nums">{kpi.sub}</div>
-              </Card>
-            </Link>
-          </motion.div>
+              <div className="mt-2 text-xs text-muted tabular-nums">{kpi.sub}</div>
+            </Card>
+          </Link>
         );
       })}
     </div>
@@ -197,14 +189,14 @@ export function FulfillmentPipeline({
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {steps.map((step, i) => {
+        {steps.map((step) => {
           const pct = total > 0 ? Math.round((step.count / denom) * 100) : 0;
           const Icon = step.icon;
           return (
             <Link
               key={step.label}
               href={step.href}
-              className="group rounded-xl border border-border bg-surface-muted/35 p-3 transition-all hover:border-border-strong hover:bg-surface-muted/70"
+              className="group rounded-xl border border-border bg-surface-muted/35 p-3 transition-colors hover:border-border-strong hover:bg-surface-muted/70"
             >
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-medium text-muted group-hover:text-foreground">
@@ -217,10 +209,8 @@ export function FulfillmentPipeline({
                 {step.count}
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/80">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${pct}%` }}
-                  transition={{ delay: 0.1 + i * 0.06, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                <div
+                  style={{ width: `${pct}%` }}
                   className={`h-full rounded-full ${step.color}`}
                 />
               </div>

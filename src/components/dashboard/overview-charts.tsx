@@ -79,6 +79,7 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             stroke="#0d9488"
             strokeWidth={2.2}
             fill="url(#qrGrad)"
+            isAnimationActive={false}
             activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--surface)" }}
           />
           <Area
@@ -88,6 +89,7 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             stroke="#2563eb"
             strokeWidth={2.2}
             fill="url(#nfcGrad)"
+            isAnimationActive={false}
             activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--surface)" }}
           />
         </AreaChart>
@@ -125,6 +127,7 @@ export function ChannelSplitChart({
               paddingAngle={total > 0 ? 4 : 0}
               cornerRadius={total > 0 ? 6 : 0}
               stroke="none"
+              isAnimationActive={false}
             >
               {data.map((entry, idx) => (
                 <Cell key={idx} fill={entry.color} />
@@ -219,7 +222,7 @@ export function ProductTypeBarChart({
             tick={{ fontSize: 11, fill: "var(--foreground)" }}
           />
           <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "var(--surface-muted)", opacity: 0.5 }} />
-          <Bar dataKey="count" name="Units" radius={[0, 8, 8, 0]} barSize={18}>
+          <Bar dataKey="count" name="Units" radius={[0, 8, 8, 0]} barSize={18} isAnimationActive={false}>
             {data.map((_, idx) => (
               <Cell key={idx} fill={CATEGORY_COLORS[idx % CATEGORY_COLORS.length]} />
             ))}
@@ -264,8 +267,8 @@ export function ChannelBarChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             tick={{ fontSize: 11, fill: "var(--muted)" }}
           />
           <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "var(--surface-muted)", opacity: 0.45 }} />
-          <Bar dataKey="qr_scans" name="QR Scans" fill="#0d9488" radius={[5, 5, 0, 0]} />
-          <Bar dataKey="nfc_taps" name="NFC Taps" fill="#2563eb" radius={[5, 5, 0, 0]} />
+          <Bar dataKey="qr_scans" name="QR Scans" fill="#0d9488" radius={[5, 5, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="nfc_taps" name="NFC Taps" fill="#2563eb" radius={[5, 5, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>
