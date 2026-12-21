@@ -10,11 +10,13 @@ import {
   Download,
   FileArchive,
   FileText,
+  ImageIcon,
   Palette,
   Printer,
   Search,
   Shuffle,
   Sparkles,
+  Wand2,
 } from "lucide-react";
 import JSZip from "jszip";
 import { PDFDocument, rgb } from "pdf-lib";
@@ -24,12 +26,17 @@ import {
   Card,
   Input,
   Label,
+  Modal,
   Select,
   Switch,
 } from "@/components/ui/primitives";
 import {
+  DESIGN_PLATFORMS,
+  DESIGN_STYLES,
   STAND_DESIGNS,
   STAND_PRINT_SIZES,
+  type DesignPlatform,
+  type DesignStyle,
   type StandDesign,
 } from "@/lib/stand-designs";
 import { DEFAULT_QR_CONFIG } from "@/lib/constants";
@@ -46,6 +53,21 @@ import type {
 } from "@/types/database";
 
 type ColorMode = "match" | "black" | "custom";
+type ExportFormat = "png" | "jpeg";
+
+const STORAGE_ASSIGNMENTS_KEY = "tapsync-stand-design-assignments-v1";
+
+export interface StandProductItem {
+  id: string;
+  product_code: string;
+  name: string;
+  product_type: Product["product_type"];
+  qr_short_code: string;
+  nfc_short_code: string;
+  batch_id: string | null;
+  qr_config: QrConfig | null;
+  customers?: { id: string; name: string; business_name: string | null } | null;
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -57,14 +79,20 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+function canvasToBlob(canvas: HTMLCanvasElement, format: ExportFormat): Promise<Blob> {
   return new Promise((resolve, reject) => {
+    const mime = format === "jpeg" ? "image/jpeg" : "image/png";
+    const quality = format === "jpeg" ? 0.95 : 1.0;
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("PNG encoding failed"))),
-      "image/png",
-      1.0
+      (blob) => (blob ? resolve(blob) : reject(new Error(`${format.toUpperCase()} encoding failed`))),
+      mime,
+      quality
     );
   });
+}
+
+function getDesignById(id: string | undefined): StandDesign {
+  return STAND_DESIGNS.find((d) => d.id === id) ?? STAND_DESIGNS[0];
 }
 
 function buildDesignQrConfig(
@@ -104,18 +132,6 @@ function buildDesignQrConfig(
   };
 }
 
-export interface StandProductItem {
-  id: string;
-  product_code: string;
-  name: string;
-  product_type: Product["product_type"];
-  qr_short_code: string;
-  nfc_short_code: string;
-  batch_id: string | null;
-  qr_config: QrConfig | null;
-  customers?: { id: string; name: string; business_name: string | null } | null;
-}
-
 export function StandDesignsClient({
   products,
   batches,
@@ -131,10 +147,40 @@ export function StandDesignsClient({
   const initialBatch = searchParams.get("batch") || "all";
   const initialIdsParam = searchParams.get("ids");
 
+  // Clean separate views: Google Reviews | Instagram | WhatsApp | All
+  const [platformTab, setPlatformTab] = React.useState<DesignPlatform | "all">("google_review");
+  const [styleFilter, setStyleFilter] = React.useState<DesignStyle | "all">("all");
   const [selectedDesignId, setSelectedDesignId] = React.useState<string>(STAND_DESIGNS[0].id);
-  const [varietyMix, setVarietyMix] = React.useState(false);
 
-  // QR appearance inside the white box
+  // Per-business custom design map: { [productId]: designId } (persisted in localStorage)
+  const [assignments, setAssignments] = React.useState<Record<string, string>>({});
+  const [pickerTarget, setPickerTarget] = React.useState<StandProductItem | null>(null);
+  const [pickerPlatform, setPickerPlatform] = React.useState<DesignPlatform | "all">("google_review");
+  const [pickerStyle, setPickerStyle] = React.useState<DesignStyle | "all">("all");
+
+  // Load saved per-business design assignments once on mount
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_ASSIGNMENTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, string>;
+        if (parsed && typeof parsed === "object") setAssignments(parsed);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const persistAssignments = React.useCallback((next: Record<string, string>) => {
+    setAssignments(next);
+    try {
+      localStorage.setItem(STORAGE_ASSIGNMENTS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  }, []);
+
+  // QR & Print appearance
   const [colorMode, setColorMode] = React.useState<ColorMode>("match");
   const [customColor, setCustomColor] = React.useState("#0f172a");
   const [dotsType, setDotsType] = React.useState<QrDotType>("rounded");
@@ -145,6 +191,7 @@ export function StandDesignsClient({
   const [useProductLogo, setUseProductLogo] = React.useState(false);
   const [showCodeTag, setShowCodeTag] = React.useState(false);
   const [printSizeId, setPrintSizeId] = React.useState<string>("5in");
+  const [exportFormat, setExportFormat] = React.useState<ExportFormat>("png");
   const [addCropMarks, setAddCropMarks] = React.useState(false);
 
   // Product / batch filter & selection
@@ -161,9 +208,8 @@ export function StandDesignsClient({
   });
   const [previewIndex, setPreviewIndex] = React.useState(0);
 
-  // Live preview QR data URL (rendered cleanly inside white box)
+  // Live preview QR data URL
   const [previewQrUrl, setPreviewQrUrl] = React.useState<string>("");
-
   const [exportState, setExportState] = React.useState<{
     active: boolean;
     label: string;
@@ -171,8 +217,18 @@ export function StandDesignsClient({
     total: number;
   }>({ active: false, label: "", current: 0, total: 0 });
 
-  const activeDesign =
-    STAND_DESIGNS.find((d) => d.id === selectedDesignId) ?? STAND_DESIGNS[0];
+  // Filtered designs for main gallery
+  const platformDesigns = React.useMemo(() => {
+    if (platformTab === "all") return STAND_DESIGNS;
+    return STAND_DESIGNS.filter((d) => d.platform === platformTab);
+  }, [platformTab]);
+
+  const filteredDesigns = React.useMemo(() => {
+    if (styleFilter === "all") return platformDesigns;
+    return platformDesigns.filter((d) => d.style === styleFilter);
+  }, [platformDesigns, styleFilter]);
+
+  const activeDesign = getDesignById(selectedDesignId);
   const printSize =
     STAND_PRINT_SIZES.find((s) => s.id === printSizeId) ?? STAND_PRINT_SIZES[2];
 
@@ -198,13 +254,29 @@ export function StandDesignsClient({
     visibleProducts[0] ??
     null;
 
-  const previewDesign = varietyMix
-    ? STAND_DESIGNS[previewIndex % STAND_DESIGNS.length]
-    : activeDesign;
+  // Resolves the design used for a specific business (falls back to activeDesign)
+  const getDesignForProduct = React.useCallback(
+    (product: StandProductItem | null): StandDesign => {
+      if (!product) return activeDesign;
+      const customId = assignments[product.id];
+      return customId ? getDesignById(customId) : activeDesign;
+    },
+    [assignments, activeDesign]
+  );
 
+  const previewDesign = getDesignForProduct(previewProduct);
   const previewQrLink = previewProduct
     ? buildQrLink(previewProduct.qr_short_code, baseUrl)
     : `${baseUrl}/q/sample1`;
+
+  // Count how many selected businesses have custom distinct designs
+  const assignedDistinctCount = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const p of selectedProducts) {
+      ids.add(getDesignForProduct(p).id);
+    }
+    return ids.size;
+  }, [selectedProducts, getDesignForProduct]);
 
   // Live styled QR inside the preview white box
   React.useEffect(() => {
@@ -277,7 +349,6 @@ export function StandDesignsClient({
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bgImg, 0, 0, outputPx, outputPx);
 
-    // Compute exact interior square inside this design's white box
     const box = design.qrBox;
     const bx = box.x * outputPx;
     const by = box.y * outputPx;
@@ -289,7 +360,6 @@ export function StandDesignsClient({
     const dx = Math.round(bx + (bw - innerSide) / 2);
     const dy = Math.round(by + (bh - innerSide) / 2);
 
-    // Crisp pure-white base slightly larger than QR to guarantee sharp contrast
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(dx - 2, dy - 2, innerSide + 4, innerSide + 4);
 
@@ -320,7 +390,6 @@ export function StandDesignsClient({
       URL.revokeObjectURL(qrObjUrl);
     }
 
-    // Optional subtle product ID tag below bottom-right corner
     if (showCodeTag && product) {
       const fontSize = Math.max(16, Math.round(outputPx * 0.017));
       ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
@@ -328,33 +397,75 @@ export function StandDesignsClient({
       ctx.globalAlpha = 0.55;
       ctx.textAlign = "right";
       ctx.textBaseline = "bottom";
-      ctx.fillText(product.product_code, outputPx - Math.round(outputPx * 0.025), outputPx - Math.round(outputPx * 0.018));
+      ctx.fillText(
+        product.product_code,
+        outputPx - Math.round(outputPx * 0.025),
+        outputPx - Math.round(outputPx * 0.018)
+      );
       ctx.globalAlpha = 1;
     }
 
     return canvas;
   }
 
-  async function handleDownloadSinglePng() {
+  function handleApplyDesignToSelected() {
+    if (selectedProducts.length === 0) {
+      toast.error("Select at least one product first");
+      return;
+    }
+    const next = { ...assignments };
+    for (const p of selectedProducts) {
+      next[p.id] = activeDesign.id;
+    }
+    persistAssignments(next);
+    toast.success(`Applied "${activeDesign.name}" to ${selectedProducts.length} selected business(es)`);
+  }
+
+  function handleVarietyMixSelected() {
+    if (selectedProducts.length === 0) {
+      toast.error("Select at least one product first");
+      return;
+    }
+    const pool = filteredDesigns.length > 0 ? filteredDesigns : STAND_DESIGNS;
+    const next = { ...assignments };
+    selectedProducts.forEach((p, idx) => {
+      next[p.id] = pool[idx % pool.length].id;
+    });
+    persistAssignments(next);
+    toast.success(
+      `Mixed ${Math.min(pool.length, selectedProducts.length)} different designs across ${selectedProducts.length} business(es)!`
+    );
+  }
+
+  function handleSelectDesignCard(design: StandDesign) {
+    setSelectedDesignId(design.id);
+    // If previewing a product that had a custom override, update it so tap feels instant
+    if (previewProduct) {
+      persistAssignments({ ...assignments, [previewProduct.id]: design.id });
+    }
+  }
+
+  async function handleDownloadSingle() {
+    const ext = exportFormat === "jpeg" ? "jpg" : "png";
     setExportState({
       active: true,
-      label: `Rendering ${previewDesign.name}...`,
+      label: `Rendering ${previewDesign.name} (${ext.toUpperCase()})...`,
       current: 1,
       total: 1,
     });
     try {
       const canvas = await renderStandCanvas(previewDesign, previewProduct, printSize.pixels);
-      const blob = await canvasToBlob(canvas);
+      const blob = await canvasToBlob(canvas, exportFormat);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       const code = previewProduct?.product_code || "sample";
-      a.download = `${code}-${previewDesign.id}-${printSize.pixels}px.png`;
+      a.download = `${code}-${previewDesign.id}-${printSize.pixels}px.${ext}`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success(`Downloaded print-ready PNG (${printSize.pixels}×${printSize.pixels}px)`);
+      toast.success(`Downloaded ${ext.toUpperCase()} (${printSize.pixels}×${printSize.pixels}px)`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "PNG export failed");
+      toast.error(err instanceof Error ? err.message : "Export failed");
     } finally {
       setExportState({ active: false, label: "", current: 0, total: 0 });
     }
@@ -365,9 +476,10 @@ export function StandDesignsClient({
       toast.error("Select at least one product first");
       return;
     }
+    const ext = exportFormat === "jpeg" ? "jpg" : "png";
     setExportState({
       active: true,
-      label: "Preparing bulk stand PNGs...",
+      label: `Preparing bulk ${ext.toUpperCase()} ZIP...`,
       current: 0,
       total: selectedProducts.length,
     });
@@ -375,16 +487,14 @@ export function StandDesignsClient({
       const zip = new JSZip();
       for (let i = 0; i < selectedProducts.length; i++) {
         const p = selectedProducts[i];
-        const design = varietyMix
-          ? STAND_DESIGNS[i % STAND_DESIGNS.length]
-          : activeDesign;
+        const design = getDesignForProduct(p);
         const canvas = await renderStandCanvas(design, p, printSize.pixels);
-        const blob = await canvasToBlob(canvas);
+        const blob = await canvasToBlob(canvas, exportFormat);
         const safeName = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 26);
-        zip.file(`${p.product_code}-${design.id}-${safeName}.png`, blob);
+        zip.file(`${p.product_code}-${design.id}-${safeName}.${ext}`, blob);
         setExportState({
           active: true,
-          label: `Rendered ${p.product_code} (${design.name})`,
+          label: `Rendered ${p.product_code} → ${design.name}`,
           current: i + 1,
           total: selectedProducts.length,
         });
@@ -393,11 +503,12 @@ export function StandDesignsClient({
       const url = URL.createObjectURL(zipBlob);
       const a = document.createElement("a");
       a.href = url;
-      const tag = varietyMix ? "mix-9designs" : activeDesign.id;
-      a.download = `tapsync-stands-${tag}-${selectedProducts.length}.zip`;
+      a.download = `tapsync-stands-${selectedProducts.length}-${ext}.zip`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success(`Downloaded ${selectedProducts.length} print-ready stand PNGs (ZIP)!`);
+      toast.success(
+        `Downloaded ZIP with ${selectedProducts.length} ${ext.toUpperCase()} file(s) (${assignedDistinctCount} design${assignedDistinctCount === 1 ? "" : "s"})!`
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "ZIP export failed");
     } finally {
@@ -424,13 +535,12 @@ export function StandDesignsClient({
 
       for (let i = 0; i < selectedProducts.length; i++) {
         const p = selectedProducts[i];
-        const design = varietyMix
-          ? STAND_DESIGNS[i % STAND_DESIGNS.length]
-          : activeDesign;
+        const design = getDesignForProduct(p);
         const canvas = await renderStandCanvas(design, p, printSize.pixels);
-        const blob = await canvasToBlob(canvas);
+        const blob = await canvasToBlob(canvas, exportFormat === "jpeg" ? "jpeg" : "png");
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        const img = await pdfDoc.embedPng(bytes);
+        const img =
+          exportFormat === "jpeg" ? await pdfDoc.embedJpg(bytes) : await pdfDoc.embedPng(bytes);
         const page = pdfDoc.addPage([pagePt, pagePt]);
         page.drawImage(img, { x: bleedPt, y: bleedPt, width: artPt, height: artPt });
 
@@ -454,7 +564,7 @@ export function StandDesignsClient({
 
         setExportState({
           active: true,
-          label: `Added page ${i + 1}: ${p.product_code}`,
+          label: `Added page ${i + 1}: ${p.product_code} (${design.name})`,
           current: i + 1,
           total: selectedProducts.length,
         });
@@ -465,7 +575,7 @@ export function StandDesignsClient({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `tapsync-stands-${varietyMix ? "mix" : activeDesign.id}-${selectedProducts.length}p.pdf`;
+      a.download = `tapsync-stands-${selectedProducts.length}p.pdf`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success(`Downloaded ${selectedProducts.length}-page print-ready PDF!`);
@@ -495,12 +605,20 @@ export function StandDesignsClient({
   const qrTopPct = (box.y + (box.height - innerSideFrac) / 2) * 100;
   const qrSidePct = innerSideFrac * 100;
 
+  const pickerDesigns = React.useMemo(() => {
+    return STAND_DESIGNS.filter((d) => {
+      if (pickerPlatform !== "all" && d.platform !== pickerPlatform) return false;
+      if (pickerStyle !== "all" && d.style !== pickerStyle) return false;
+      return true;
+    });
+  }, [pickerPlatform, pickerStyle]);
+
   return (
     <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
               Stand Designs
             </h1>
@@ -509,18 +627,35 @@ export function StandDesignsClient({
             </span>
           </div>
           <p className="mt-1 text-sm text-muted">
-            Pick any cute Google Review NFC+QR design — every product&apos;s QR drops perfectly inside the white box, ready to print as PNG or PDF.
+            Separate clean views for Google Reviews, Instagram &amp; WhatsApp — assign different designs per business and export all at once as PNG, JPEG, ZIP, or PDF.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs font-semibold">
+            {(["png", "jpeg"] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setExportFormat(fmt)}
+                className={cn(
+                  "cursor-pointer rounded-md px-2.5 py-1 uppercase transition-colors",
+                  exportFormat === fmt
+                    ? "bg-foreground text-background"
+                    : "text-muted hover:text-foreground"
+                )}
+              >
+                {fmt}
+              </button>
+            ))}
+          </div>
           <Button
             variant="outline"
             size="sm"
             disabled={exportState.active}
-            onClick={handleDownloadSinglePng}
+            onClick={handleDownloadSingle}
           >
-            <Download className="h-4 w-4" /> Single PNG
+            <Download className="h-4 w-4" /> Single {exportFormat.toUpperCase()}
           </Button>
           <Button
             variant="outline"
@@ -565,76 +700,149 @@ export function StandDesignsClient({
         </Card>
       )}
 
-      {/* Design Gallery — Pick Any of the 9 Designs */}
-      <Card className="p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">
-              1. Choose Your Stand Design ({STAND_DESIGNS.length})
-            </h2>
-            <p className="text-xs text-muted">
-              Tap any card to preview live with your QR code — or enable Variety Mix to rotate all 9 designs across a bulk order.
+      {/* Platform Separate View Tabs + Sub-Style Filter Gallery */}
+      <Card className="p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Platform Tabs: Google Reviews / Instagram / WhatsApp / All */}
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {DESIGN_PLATFORMS.map((tab) => {
+              const count =
+                tab.id === "all"
+                  ? STAND_DESIGNS.length
+                  : STAND_DESIGNS.filter((d) => d.platform === tab.id).length;
+              const active = platformTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setPlatformTab(tab.id);
+                    setStyleFilter("all");
+                  }}
+                  className={cn(
+                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors active:scale-95",
+                    active
+                      ? "border-accent bg-accent-soft text-accent"
+                      : "border-border bg-surface text-muted hover:border-border-strong hover:text-foreground"
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 font-mono text-[10px]",
+                      active ? "bg-accent/15 text-accent" : "bg-surface-muted text-muted"
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Bulk Quick Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={selectedProducts.length === 0}
+              onClick={handleApplyDesignToSelected}
+            >
+              <Wand2 className="h-3.5 w-3.5 text-accent" /> Apply to All Selected
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={selectedProducts.length === 0 || filteredDesigns.length === 0}
+              onClick={handleVarietyMixSelected}
+            >
+              <Shuffle className="h-3.5 w-3.5 text-accent" /> Mix View ({filteredDesigns.length})
+            </Button>
+          </div>
+        </div>
+
+        {/* Sub-style Filter Chips */}
+        {platformDesigns.length > 0 && (
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {DESIGN_STYLES.map((st) => {
+              const count =
+                st.id === "all"
+                  ? platformDesigns.length
+                  : platformDesigns.filter((d) => d.style === st.id).length;
+              if (st.id !== "all" && count === 0) return null;
+              const active = styleFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStyleFilter(st.id)}
+                  className={cn(
+                    "inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors",
+                    active
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-surface-muted/40 text-muted hover:text-foreground"
+                  )}
+                >
+                  {st.label}
+                  <span className="font-mono opacity-75">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Gallery Grid or Clean Empty State (Instagram / WhatsApp ready!) */}
+        {filteredDesigns.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border bg-surface-muted/25 px-6 py-12 text-center">
+            <ImageIcon className="mx-auto mb-2.5 h-8 w-8 text-muted/50" />
+            <p className="text-sm font-semibold text-foreground">
+              {DESIGN_PLATFORMS.find((p) => p.id === platformTab)?.label} Templates Coming Soon
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-xs text-muted">
+              {DESIGN_PLATFORMS.find((p) => p.id === platformTab)?.emptyHint}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setVarietyMix((v) => !v)}
-            className={cn(
-              "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors active:scale-95",
-              varietyMix
-                ? "border-accent bg-accent-soft text-accent"
-                : "border-border bg-surface text-muted hover:border-border-strong hover:text-foreground"
-            )}
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-            Variety Mix (All 9)
-          </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-9">
-          {STAND_DESIGNS.map((design) => {
-            const active = !varietyMix && selectedDesignId === design.id;
-            return (
-              <button
-                key={design.id}
-                type="button"
-                onClick={() => {
-                  setVarietyMix(false);
-                  setSelectedDesignId(design.id);
-                }}
-                className={cn(
-                  "group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-surface p-1 text-left transition-colors active:scale-[0.97]",
-                  active
-                    ? "border-accent ring-2 ring-accent/35"
-                    : varietyMix
-                      ? "border-accent/40"
+        ) : (
+          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-9">
+            {filteredDesigns.map((design) => {
+              const active = previewDesign.id === design.id;
+              return (
+                <button
+                  key={design.id}
+                  type="button"
+                  onClick={() => handleSelectDesignCard(design)}
+                  className={cn(
+                    "group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-surface p-1 text-left transition-colors active:scale-[0.97]",
+                    active
+                      ? "border-accent ring-2 ring-accent/35"
                       : "border-border hover:border-border-strong"
-                )}
-              >
-                <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-surface-muted">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={design.imagePath}
-                    alt={design.name}
-                    loading="eager"
-                    className="h-full w-full object-cover"
-                  />
-                  {active && (
-                    <span className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink shadow-sm">
-                      <Check className="h-3 w-3" strokeWidth={3} />
-                    </span>
                   )}
-                </div>
-                <span className="mt-1 truncate px-0.5 text-[10px] font-semibold text-foreground">
-                  {design.name}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                >
+                  <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-surface-muted">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={design.imagePath}
+                      alt={design.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                    {active && (
+                      <span className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink shadow-sm">
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+                  <span className="mt-1 truncate px-0.5 text-[10px] font-semibold text-foreground">
+                    {design.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
-      {/* Main Studio Area: Live Preview + Controls + Products Picker */}
+      {/* Main Studio Area: Live Preview + Options + Per-Business Products Picker */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* Live Print Preview */}
         <Card className="p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
@@ -642,11 +850,6 @@ export function StandDesignsClient({
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold text-foreground">
                 {previewDesign.name}
-                {varietyMix && (
-                  <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">
-                    Mix #{(previewIndex % STAND_DESIGNS.length) + 1}
-                  </span>
-                )}
               </h2>
               <p className="truncate text-[11px] text-muted">
                 {previewProduct
@@ -729,16 +932,16 @@ export function StandDesignsClient({
               href="/print-studio"
               className="inline-flex shrink-0 items-center gap-1 font-medium text-accent hover:underline"
             >
-              <Printer className="h-3.5 w-3.5" /> Custom Upload Studio
+              <Printer className="h-3.5 w-3.5" /> Custom Upload
             </Link>
           </div>
         </Card>
 
         {/* QR & Export Settings */}
-        <Card className="p-4 sm:p-5 xl:col-span-4 space-y-4">
+        <Card className="p-4 sm:p-5 xl:col-span-3 space-y-4">
           <div className="flex items-center gap-2">
             <Palette className="h-4 w-4 text-accent" />
-            <h2 className="text-sm font-semibold text-foreground">2. QR &amp; Print Options</h2>
+            <h2 className="text-sm font-semibold text-foreground">2. QR &amp; Print</h2>
           </div>
 
           <div>
@@ -757,11 +960,11 @@ export function StandDesignsClient({
 
           <div>
             <Label>QR Ink Color</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               {(
                 [
-                  { id: "match", label: "Match Art" },
-                  { id: "black", label: "Pure Black" },
+                  { id: "match", label: "Match" },
+                  { id: "black", label: "Black" },
                   { id: "custom", label: "Custom" },
                 ] as const
               ).map((opt) => (
@@ -770,7 +973,7 @@ export function StandDesignsClient({
                   type="button"
                   onClick={() => setColorMode(opt.id)}
                   className={cn(
-                    "h-9 cursor-pointer rounded-lg border text-xs font-medium transition-colors active:scale-95",
+                    "h-8.5 cursor-pointer rounded-lg border text-xs font-medium transition-colors active:scale-95",
                     colorMode === opt.id
                       ? "border-accent bg-accent-soft text-accent"
                       : "border-border bg-surface text-muted hover:border-border-strong hover:text-foreground"
@@ -798,13 +1001,13 @@ export function StandDesignsClient({
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             <div>
               <Label>Dots</Label>
               <Select
                 value={dotsType}
                 onChange={(e) => setDotsType(e.target.value as QrDotType)}
-                className="text-xs px-2"
+                className="text-xs px-1.5"
               >
                 <option value="square">Classic</option>
                 <option value="rounded">Rounded</option>
@@ -820,9 +1023,9 @@ export function StandDesignsClient({
                 onChange={(e) =>
                   setCornersSquareType(e.target.value as QrCornerSquareType)
                 }
-                className="text-xs px-2"
+                className="text-xs px-1.5"
               >
-                <option value="extra-rounded">Rounded</option>
+                <option value="extra-rounded">Round</option>
                 <option value="square">Square</option>
                 <option value="dot">Circle</option>
               </Select>
@@ -834,7 +1037,7 @@ export function StandDesignsClient({
                 onChange={(e) =>
                   setCornersDotType(e.target.value as QrCornerDotType)
                 }
-                className="text-xs px-2"
+                className="text-xs px-1.5"
               >
                 <option value="dot">Dot</option>
                 <option value="square">Square</option>
@@ -859,45 +1062,66 @@ export function StandDesignsClient({
           </div>
 
           <div className="space-y-2.5 border-t border-border pt-3 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-muted">Include product center logo (if set)</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">Center logo (if set)</span>
               <Switch checked={useProductLogo} onCheckedChange={setUseProductLogo} />
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted">Tiny Product ID watermark (TS-0001)</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">Tiny Product ID tag</span>
               <Switch checked={showCodeTag} onCheckedChange={setShowCodeTag} />
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted">PDF crop marks for cutting</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">PDF crop marks</span>
               <Switch checked={addCropMarks} onCheckedChange={setAddCropMarks} />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 border-t border-border pt-3 sm:grid-cols-2">
+          <div className="space-y-2 border-t border-border pt-3">
             <Button
               variant="primary"
               className="w-full"
               disabled={exportState.active}
-              onClick={handleDownloadSinglePng}
+              onClick={handleDownloadSingle}
             >
-              <Download className="h-4 w-4" /> Download PNG
+              <Download className="h-4 w-4" /> Download {exportFormat.toUpperCase()}
             </Button>
-            <Button
-              variant="outline"
-              className="w-full"
-              disabled={exportState.active || selectedProducts.length === 0}
-              onClick={handleDownloadBulkZip}
-            >
-              <FileArchive className="h-4 w-4" /> Bulk ZIP ({selectedProducts.length})
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                disabled={exportState.active || selectedProducts.length === 0}
+                onClick={handleDownloadBulkZip}
+              >
+                <FileArchive className="h-3.5 w-3.5" /> ZIP ({selectedProducts.length})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                disabled={exportState.active || selectedProducts.length === 0}
+                onClick={handleDownloadBulkPdf}
+              >
+                <FileText className="h-3.5 w-3.5" /> PDF ({selectedProducts.length})
+              </Button>
+            </div>
           </div>
         </Card>
 
-        {/* Product / Batch Picker */}
-        <Card className="p-4 sm:p-5 xl:col-span-3 flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            3. Select Products ({selectedProducts.length})
-          </h2>
+        {/* Per-Business Design Assignment & Selection List */}
+        <Card className="p-4 sm:p-5 xl:col-span-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">
+                3. Products ({selectedProducts.length} selected)
+              </h2>
+              <p className="text-[11px] text-muted">
+                {assignedDistinctCount > 1
+                  ? `${assignedDistinctCount} different designs assigned — bulk export keeps each!`
+                  : "Tap a design thumbnail on any row to customize per business."}
+              </p>
+            </div>
+          </div>
 
           <Select
             value={batchFilter}
@@ -916,7 +1140,7 @@ export function StandDesignsClient({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search TS-0001 or name..."
+              placeholder="Search TS-0001 or business..."
               className="h-8.5 pl-8 text-xs"
             />
           </div>
@@ -940,64 +1164,193 @@ export function StandDesignsClient({
             </Button>
           </div>
 
-          <div className="max-h-[380px] flex-1 space-y-1.5 overflow-y-auto pr-1">
+          <div className="max-h-[400px] flex-1 space-y-1.5 overflow-y-auto pr-1">
             {visibleProducts.length === 0 ? (
               <p className="py-8 text-center text-xs text-muted">
                 No products found.
               </p>
             ) : (
-              visibleProducts.map((p, idx) => {
+              visibleProducts.map((p) => {
                 const checked = selectedIds.has(p.id);
-                const assignedDesign = varietyMix
-                  ? STAND_DESIGNS[idx % STAND_DESIGNS.length]
-                  : activeDesign;
+                const assigned = getDesignForProduct(p);
+                const isPreviewing = previewProduct?.id === p.id;
+                const selIdx = selectedProducts.findIndex((sp) => sp.id === p.id);
+
                 return (
-                  <button
+                  <div
                     key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedIds((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(p.id)) next.delete(p.id);
-                        else next.add(p.id);
-                        return next;
-                      });
-                    }}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors",
-                      checked
-                        ? "border-accent/40 bg-accent-soft/50"
-                        : "border-border hover:bg-surface-muted/40"
+                      "flex items-center gap-2 rounded-xl border px-2 py-1.5 transition-colors",
+                      isPreviewing
+                        ? "border-accent bg-accent-soft/60"
+                        : checked
+                          ? "border-accent/30 bg-surface-muted/40"
+                          : "border-border hover:bg-surface-muted/30"
                     )}
                   >
-                    <span
+                    <button
+                      type="button"
+                      aria-label={`Select ${p.product_code}`}
+                      onClick={() => {
+                        setSelectedIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(p.id)) next.delete(p.id);
+                          else next.add(p.id);
+                          return next;
+                        });
+                      }}
                       className={cn(
-                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                        "flex h-4.5 w-4.5 shrink-0 cursor-pointer items-center justify-center rounded border",
                         checked
                           ? "border-accent bg-accent text-accent-ink"
                           : "border-border-strong bg-surface"
                       )}
                     >
                       {checked && <Check className="h-3 w-3" strokeWidth={3} />}
-                    </span>
-                    <div className="min-w-0 flex-1">
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selIdx >= 0) setPreviewIndex(selIdx);
+                        else {
+                          setSelectedIds((prev) => new Set(prev).add(p.id));
+                          setPreviewIndex(selectedProducts.length);
+                        }
+                      }}
+                      className="min-w-0 flex-1 cursor-pointer text-left"
+                    >
                       <div className="truncate font-mono text-[11px] font-semibold text-foreground">
                         {p.product_code}
                       </div>
-                      <div className="truncate text-[11px] text-muted">{p.name}</div>
-                    </div>
-                    <span
-                      title={assignedDesign.name}
-                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
-                      style={{ backgroundColor: assignedDesign.accentSwatch }}
-                    />
-                  </button>
+                      <div className="truncate text-[11px] text-muted">
+                        {p.customers?.business_name || p.name}
+                      </div>
+                    </button>
+
+                    {/* Per-business design picker thumbnail */}
+                    <button
+                      type="button"
+                      title={`Design: ${assigned.name} — tap to change for ${p.product_code}`}
+                      onClick={() => {
+                        setPickerTarget(p);
+                        setPickerPlatform("google_review");
+                        setPickerStyle("all");
+                      }}
+                      className="group flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface p-1 pr-2 text-left transition-colors hover:border-accent active:scale-95"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={assigned.imagePath}
+                        alt={assigned.name}
+                        className="h-7 w-7 rounded object-cover"
+                      />
+                      <span className="max-w-[68px] truncate text-[10px] font-medium text-foreground group-hover:text-accent">
+                        {assigned.name.split(" ").slice(0, 2).join(" ")}
+                      </span>
+                    </button>
+                  </div>
                 );
               })
             )}
           </div>
         </Card>
       </div>
+
+      {/* Per-Business Design Picker Modal */}
+      <Modal
+        open={Boolean(pickerTarget)}
+        onClose={() => setPickerTarget(null)}
+        title={`Pick Design · ${pickerTarget?.product_code || ""}`}
+        description={pickerTarget?.customers?.business_name || pickerTarget?.name || ""}
+        size="lg"
+      >
+        {pickerTarget && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-1.5">
+              {DESIGN_PLATFORMS.map((tab) => {
+                const count =
+                  tab.id === "all"
+                    ? STAND_DESIGNS.length
+                    : STAND_DESIGNS.filter((d) => d.platform === tab.id).length;
+                if (count === 0) return null;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setPickerPlatform(tab.id);
+                      setPickerStyle("all");
+                    }}
+                    className={cn(
+                      "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium",
+                      pickerPlatform === tab.id
+                        ? "border-accent bg-accent-soft text-accent"
+                        : "border-border text-muted hover:text-foreground"
+                    )}
+                  >
+                    {tab.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {DESIGN_STYLES.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setPickerStyle(st.id)}
+                  className={cn(
+                    "inline-flex h-7 cursor-pointer items-center rounded-full border px-2.5 text-[11px] font-medium",
+                    pickerStyle === st.id
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-surface-muted/40 text-muted hover:text-foreground"
+                  )}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+              {pickerDesigns.map((d) => {
+                const isCurrent = getDesignForProduct(pickerTarget).id === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => {
+                      persistAssignments({ ...assignments, [pickerTarget.id]: d.id });
+                      toast.success(`${pickerTarget.product_code} → ${d.name}`);
+                      setPickerTarget(null);
+                    }}
+                    className={cn(
+                      "relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-surface p-1 text-left transition-colors active:scale-95",
+                      isCurrent
+                        ? "border-accent ring-2 ring-accent/35"
+                        : "border-border hover:border-accent"
+                    )}
+                  >
+                    <div className="relative aspect-square w-full overflow-hidden rounded-lg">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={d.imagePath} alt={d.name} className="h-full w-full object-cover" />
+                      {isCurrent && (
+                        <span className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink">
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </span>
+                      )}
+                    </div>
+                    <span className="mt-1 truncate px-0.5 text-[10px] font-semibold text-foreground">
+                      {d.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -85,7 +85,7 @@ export function CommandPalette({
       { id: "nav-overview", label: "Overview Dashboard", hint: "Revenue, scans & pipeline", group: "Navigate", icon: LayoutDashboard, onSelect: go("/") },
       { id: "nav-products", label: "Products", hint: "Edit links, prices & QRs", group: "Navigate", icon: QrCode, onSelect: go("/products") },
       { id: "nav-batches", label: "Bulk Batches", hint: "Manage lots & ZIP downloads", group: "Navigate", icon: Layers, onSelect: go("/batches") },
-      { id: "nav-designs", label: "Stand Designs (9 Ready)", hint: "Cute Google Review NFC+QR PNG/PDF", group: "Navigate", icon: Sparkles, onSelect: go("/designs") },
+      { id: "nav-designs", label: "Stand Designs (18 Ready)", hint: "Google Review, Insta & WhatsApp PNG/JPEG/PDF", group: "Navigate", icon: Sparkles, onSelect: go("/designs") },
       { id: "nav-print", label: "Print Studio", hint: "300 DPI stand composer", group: "Navigate", icon: Printer, onSelect: go("/print-studio") },
       { id: "nav-customers", label: "Customers CRM", hint: "Clients & pending dues", group: "Navigate", icon: Users, onSelect: go("/customers") },
       { id: "nav-analytics", label: "Analytics", hint: "Trends & OS breakdown", group: "Navigate", icon: BarChart3, onSelect: go("/analytics") },
