@@ -18,6 +18,7 @@ import {
   Pencil,
   SlidersHorizontal,
   PackageCheck,
+  RotateCcw,
 } from "lucide-react";
 import Papa from "papaparse";
 import { toast } from "sonner";
@@ -35,8 +36,10 @@ import {
 } from "@/components/ui/primitives";
 import { CreateProductModal } from "@/components/products/create-product-modal";
 import {
+  bulkResetProductStatsAction,
   bulkUpdateProductsAction,
   deleteProductsAction,
+  resetProductStatsAction,
   toggleProductStatusAction,
   updateProductDestinationAction,
   updateProductDetailsAction,
@@ -85,6 +88,11 @@ export function ProductsClient({
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const [products, setProducts] = React.useState<Product[]>(initialProducts);
+  React.useEffect(() => {
+    setProducts(initialProducts);
+  }, [initialProducts]);
+
   const [createOpen, setCreateOpen] = React.useState(searchParams.get("new") === "1");
   const [search, setSearch] = React.useState("");
   const [typeFilter, setTypeFilter] = React.useState("all");
@@ -105,7 +113,7 @@ export function ProductsClient({
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return initialProducts.filter((p) => {
+    return products.filter((p) => {
       if (typeFilter !== "all" && p.product_type !== typeFilter) return false;
       if (statusFilter !== "all" && p.status !== statusFilter) return false;
       if (paymentFilter !== "all" && p.payment_status !== paymentFilter) return false;
@@ -128,7 +136,7 @@ export function ProductsClient({
       }
       return true;
     });
-  }, [initialProducts, search, typeFilter, statusFilter, paymentFilter, batchFilter]);
+  }, [products, search, typeFilter, statusFilter, paymentFilter, batchFilter]);
 
   const allSelected =
     filtered.length > 0 && filtered.every((p) => selected.has(p.id));
@@ -148,14 +156,24 @@ export function ProductsClient({
   }
 
   async function handleToggleStatus(product: Product) {
-    const nextStatus = product.status === "active" ? "inactive" : "active";
-    setBusyId(product.id);
+    const prev = product.status;
+    const nextStatus = prev === "active" ? "inactive" : "active";
+    // Optimistic 0ms UI flip
+    setProducts((list) =>
+      list.map((item) => (item.id === product.id ? { ...item, status: nextStatus } : item))
+    );
     const res = await toggleProductStatusAction(product.id, nextStatus);
-    setBusyId(null);
-    if (res.error) toast.error(res.error);
-    else {
-      toast.success(`${product.product_code} marked ${nextStatus}`);
-      router.refresh();
+    if (res.error) {
+      setProducts((list) =>
+        list.map((item) => (item.id === product.id ? { ...item, status: prev } : item))
+      );
+      toast.error(res.error);
+    } else {
+      toast.success(
+        nextStatus === "active"
+          ? `${product.product_code} is LIVE`
+          : `${product.product_code} paused (redirects stopped)`
+      );
     }
   }
 
@@ -164,35 +182,129 @@ export function ProductsClient({
     field: "nfc_written" | "qr_printed" | "delivered",
     label: string
   ) {
-    setBusyId(product.id);
-    const res = await updateProductDetailsAction(product.id, {
-      [field]: !product[field],
-    });
-    setBusyId(null);
-    if (res.error) toast.error(res.error);
-    else {
-      toast.success(`${product.product_code} · ${label} ${!product[field] ? "done" : "pending"}`);
-      router.refresh();
+    const nextVal = !product[field];
+    // Optimistic 0ms UI flip
+    setProducts((list) =>
+      list.map((item) => (item.id === product.id ? { ...item, [field]: nextVal } : item))
+    );
+    const res = await updateProductDetailsAction(product.id, { [field]: nextVal });
+    if (res.error) {
+      setProducts((list) =>
+        list.map((item) => (item.id === product.id ? { ...item, [field]: !nextVal } : item))
+      );
+      toast.error(res.error);
+    } else {
+      toast.success(`${product.product_code} · ${label} ${nextVal ? "done" : "pending"}`);
     }
   }
 
   async function handleInlinePayment(product: Product, nextStatus: PaymentStatus) {
-    setBusyId(product.id);
+    const prevStatus = product.payment_status;
+    const prevPaid = product.amount_paid;
     const nextPaid =
       nextStatus === "paid"
         ? Number(product.selling_price)
         : nextStatus === "unpaid"
           ? 0
           : Number(product.amount_paid);
+    // Optimistic 0ms UI flip
+    setProducts((list) =>
+      list.map((item) =>
+        item.id === product.id
+          ? { ...item, payment_status: nextStatus, amount_paid: nextPaid }
+          : item
+      )
+    );
     const res = await updateProductDetailsAction(product.id, {
       payment_status: nextStatus,
       amount_paid: nextPaid,
     });
+    if (res.error) {
+      setProducts((list) =>
+        list.map((item) =>
+          item.id === product.id
+            ? { ...item, payment_status: prevStatus, amount_paid: prevPaid }
+            : item
+        )
+      );
+      toast.error(res.error);
+    } else {
+      toast.success(`${product.product_code} payment → ${nextStatus}`);
+    }
+  }
+
+  async function handleResetSingleStats(product: Product) {
+    if (
+      !window.confirm(
+        `Reset scan & NFC tap count of ${product.product_code} (${product.qr_scan_count} QR / ${product.nfc_tap_count} NFC) back to 0?`
+      )
+    ) {
+      return;
+    }
+    setBusyId(product.id);
+    const res = await resetProductStatsAction(product.id);
     setBusyId(null);
     if (res.error) toast.error(res.error);
     else {
-      toast.success(`${product.product_code} payment → ${nextStatus}`);
-      router.refresh();
+      setProducts((list) =>
+        list.map((item) =>
+          item.id === product.id
+            ? { ...item, qr_scan_count: 0, nfc_tap_count: 0, last_scanned_at: null }
+            : item
+        )
+      );
+      toast.success(`${product.product_code} counters reset to 0 / 0`);
+    }
+  }
+
+  async function handleDeleteSingle(product: Product) {
+    if (
+      !window.confirm(
+        `Delete ${product.product_code} (${product.name}) permanently? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(product.id);
+    const res = await deleteProductsAction([product.id]);
+    setBusyId(null);
+    if (res.error) toast.error(res.error);
+    else {
+      setProducts((list) => list.filter((item) => item.id !== product.id));
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(product.id);
+        return next;
+      });
+      toast.success(`Deleted ${product.product_code}`);
+    }
+  }
+
+  async function handleBulkResetStats() {
+    if (selected.size === 0) return;
+    if (
+      !window.confirm(
+        `Reset QR scan & NFC tap counts to 0 for ${selected.size} selected product(s)?`
+      )
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    const ids = Array.from(selected);
+    const res = await bulkResetProductStatsAction(ids);
+    setBulkBusy(false);
+    if (res.error) toast.error(res.error);
+    else {
+      const idSet = new Set(ids);
+      setProducts((list) =>
+        list.map((item) =>
+          idSet.has(item.id)
+            ? { ...item, qr_scan_count: 0, nfc_tap_count: 0, last_scanned_at: null }
+            : item
+        )
+      );
+      setSelected(new Set());
+      toast.success(`Reset scan & tap counters for ${ids.length} product(s)`);
     }
   }
 
@@ -397,12 +509,20 @@ export function ProductsClient({
               loading={qrBusy}
               onClick={() =>
                 handleBulkDownloadQrs(
-                  initialProducts.filter((p) => selected.has(p.id)),
+                  products.filter((p) => selected.has(p.id)),
                   "png"
                 )
               }
             >
               <QrCode className="h-3.5 w-3.5" /> QRs (ZIP)
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              loading={bulkBusy}
+              onClick={handleBulkResetStats}
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Reset Scans
             </Button>
             <Link
               href={`/print-studio?ids=${Array.from(selected).join(",")}`}
@@ -642,6 +762,17 @@ export function ProductsClient({
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
+                          {(Number(p.qr_scan_count) > 0 || Number(p.nfc_tap_count) > 0) && (
+                            <button
+                              type="button"
+                              disabled={busyId === p.id}
+                              onClick={() => handleResetSingleStats(p)}
+                              title="Reset test scan & NFC counts to 0"
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400 active:scale-90"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <Link
                             href={`/products/${p.id}`}
                             title="Open full studio"
@@ -649,6 +780,15 @@ export function ProductsClient({
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Link>
+                          <button
+                            type="button"
+                            disabled={busyId === p.id}
+                            onClick={() => handleDeleteSingle(p)}
+                            title={`Delete ${p.product_code}`}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-rose-500/10 hover:text-rose-500 active:scale-90"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>

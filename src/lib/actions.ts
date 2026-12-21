@@ -831,3 +831,83 @@ export async function searchCommandPaletteAction(query: string) {
     customers: custRes.data ?? [],
   };
 }
+
+/**
+ * Reset QR scan count, NFC tap count, last_scanned_at, and scan_events for a single product.
+ * Ideal for clearing test taps/scans before handing the product to a real customer.
+ */
+export async function resetProductStatsAction(productId: string) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  await supabase.from("scan_events").delete().eq("product_id", productId);
+  const { error } = await supabase
+    .from("products")
+    .update({ qr_scan_count: 0, nfc_tap_count: 0, last_scanned_at: null })
+    .eq("id", productId);
+  if (error) return { error: error.message };
+  revalidatePath(`/products/${productId}`);
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function bulkResetProductStatsAction(ids: string[]) {
+  await requireAdmin();
+  if (!ids.length) return { error: "No products selected." };
+  const supabase = createSupabaseAdminClient();
+  await supabase.from("scan_events").delete().in("product_id", ids);
+  const { error } = await supabase
+    .from("products")
+    .update({ qr_scan_count: 0, nfc_tap_count: 0, last_scanned_at: null })
+    .in("id", ids);
+  if (error) return { error: error.message };
+  revalidateAll();
+  return { ok: true };
+}
+
+/**
+ * Safe, scoped database clear tool (never deletes admin_users, workspace_settings, or qr_presets).
+ */
+export async function clearWorkspaceDataAction(
+  scope: "scans_only" | "products_and_batches" | "full_business"
+) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+
+  if (scope === "scans_only") {
+    const { error: evErr } = await supabase.from("scan_events").delete().gte("id", 0);
+    if (evErr) return { error: evErr.message };
+    const { error: pErr } = await supabase
+      .from("products")
+      .update({ qr_scan_count: 0, nfc_tap_count: 0, last_scanned_at: null })
+      .not("id", "is", null);
+    if (pErr) return { error: pErr.message };
+    revalidateAll();
+    return { ok: true, message: "All QR scan & NFC tap counters reset to 0." };
+  }
+
+  // Delete dependent rows first
+  await supabase.from("scan_events").delete().gte("id", 0);
+  await supabase.from("url_change_logs").delete().gte("id", 0);
+
+  const { error: prodErr } = await supabase.from("products").delete().not("id", "is", null);
+  if (prodErr) return { error: prodErr.message };
+
+  const { error: batchErr } = await supabase.from("batches").delete().not("id", "is", null);
+  if (batchErr) return { error: batchErr.message };
+
+  if (scope === "full_business") {
+    const { error: custErr } = await supabase.from("customers").delete().not("id", "is", null);
+    if (custErr) return { error: custErr.message };
+    const { error: tplErr } = await supabase.from("print_templates").delete().not("id", "is", null);
+    if (tplErr) return { error: tplErr.message };
+  }
+
+  revalidateAll();
+  return {
+    ok: true,
+    message:
+      scope === "full_business"
+        ? "All business data cleared (admin login & settings preserved)."
+        : "All products, batches, and scan logs cleared (customers & templates preserved).",
+  };
+}

@@ -40,6 +40,7 @@ import {
   Badge,
 } from "@/components/ui/primitives";
 import {
+  clearWorkspaceDataAction,
   deleteQrPresetAction,
   exportWorkspaceBackupAction,
   getEnvConfigStatusAction,
@@ -119,7 +120,33 @@ export function SettingsClient({
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [changingPass, setChangingPass] = React.useState(false);
   const [backingUp, setBackingUp] = React.useState(false);
+  const [clearingScope, setClearingScope] = React.useState<
+    "scans_only" | "products_and_batches" | "full_business" | null
+  >(null);
   const [saving, setSaving] = React.useState(false);
+
+  async function handleClearDatabase(
+    scope: "scans_only" | "products_and_batches" | "full_business",
+    label: string
+  ) {
+    const confirmWord = scope === "scans_only" ? "RESET" : "CLEAR";
+    const typed = window.prompt(
+      `⚠ ${label}\n\nThis action cannot be undone. Type ${confirmWord} to confirm:`
+    );
+    if (typed?.trim().toUpperCase() !== confirmWord) {
+      if (typed !== null) toast.error(`Confirmation cancelled (expected ${confirmWord})`);
+      return;
+    }
+    setClearingScope(scope);
+    const res = await clearWorkspaceDataAction(scope);
+    setClearingScope(null);
+    if (res.error) toast.error(res.error);
+    else {
+      toast.success(res.message || "Database cleared");
+      setDiag(null);
+      router.refresh();
+    }
+  }
 
   React.useEffect(() => {
     const saved = (localStorage.getItem("tapsync-accent") as AccentId) || "teal";
@@ -765,6 +792,8 @@ export function SettingsClient({
                 </div>
                 <Input
                   type="password"
+                  autoComplete="new-password"
+                  name="tapsync-anon-key-input"
                   value={envAnonKey}
                   onChange={(e) => setEnvAnonKey(e.target.value)}
                   placeholder="Paste new key to replace (leave empty to keep current)"
@@ -783,6 +812,8 @@ export function SettingsClient({
                 </div>
                 <Input
                   type="password"
+                  autoComplete="new-password"
+                  name="tapsync-service-key-input"
                   value={envServiceKey}
                   onChange={(e) => setEnvServiceKey(e.target.value)}
                   placeholder="Paste rotated secret to replace (leave empty to keep)"
@@ -803,6 +834,8 @@ export function SettingsClient({
                 </div>
                 <Input
                   type="password"
+                  autoComplete="new-password"
+                  name="tapsync-salt-input"
                   value={envSalt}
                   onChange={(e) => setEnvSalt(e.target.value)}
                   placeholder={
@@ -948,6 +981,89 @@ export function SettingsClient({
               <p className="mt-1 leading-relaxed">
                 Row Level Security (RLS) is enabled across every table. Rotate your Supabase <code className="font-mono">service_role</code> key before final production launch.
               </p>
+            </div>
+          </Card>
+
+          {/* Danger Zone: Reset Test Data / Clear Database */}
+          <Card className="p-6 lg:col-span-12 border-rose-500/30 bg-rose-500/[0.03] space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4" /> Clear Test Data &amp; Database Reset
+              </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Clean up test scans, test products, or wipe business records before going live. Your <strong>admin login, settings, and QR presets</strong> are always preserved safely.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4">
+                <div>
+                  <div className="text-xs font-semibold text-foreground">Reset All Scans &amp; Taps</div>
+                  <p className="mt-1 text-[11px] text-muted">
+                    Sets every product&apos;s QR scan &amp; NFC tap counter back to 0 and clears analytics logs. Keeps all products &amp; links intact.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={clearingScope === "scans_only"}
+                  onClick={() =>
+                    handleClearDatabase(
+                      "scans_only",
+                      "Reset ALL QR scan & NFC tap counters back to 0?"
+                    )
+                  }
+                >
+                  Reset Counters (0/0)
+                </Button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/30 bg-surface p-4">
+                <div>
+                  <div className="text-xs font-semibold text-foreground">Clear Products &amp; Batches</div>
+                  <p className="mt-1 text-[11px] text-muted">
+                    Deletes all products, batches, scan logs, and URL history. Keeps customers, print templates &amp; settings.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
+                  loading={clearingScope === "products_and_batches"}
+                  onClick={() =>
+                    handleClearDatabase(
+                      "products_and_batches",
+                      "Delete ALL products, batches, and scan history?"
+                    )
+                  }
+                >
+                  Clear Products &amp; Batches
+                </Button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-rose-500/30 bg-surface p-4">
+                <div>
+                  <div className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    Full Business Data Clear
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">
+                    Deletes all products, batches, customers, scan logs, and print templates. Admin login &amp; presets stay safe.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  loading={clearingScope === "full_business"}
+                  onClick={() =>
+                    handleClearDatabase(
+                      "full_business",
+                      "Wipe ALL products, batches, customers, logs & print templates?"
+                    )
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Wipe Database
+                </Button>
+              </div>
             </div>
           </Card>
         </div>

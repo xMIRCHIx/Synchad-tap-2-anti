@@ -39,6 +39,7 @@ import {
 } from "@/components/dashboard/overview-charts";
 import {
   deleteProductsAction,
+  resetProductStatsAction,
   toggleProductStatusAction,
   updateProductDestinationAction,
   updateProductDetailsAction,
@@ -682,12 +683,37 @@ export function ProductDetailClient({
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="p-5 lg:col-span-2">
-              <h3 className="mb-1 text-sm font-semibold text-foreground">
-                Daily Activity (Last 30 Days)
-              </h3>
-              <p className="mb-4 text-xs text-muted">
-                Scans vs taps for {product.product_code}
-              </p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Daily Activity (Last 30 Days)
+                  </h3>
+                  <p className="text-xs text-muted">
+                    Scans vs taps for {product.product_code}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        `Clear all test scans & NFC taps for ${product.product_code} and reset counters to 0?`
+                      )
+                    ) {
+                      return;
+                    }
+                    const res = await resetProductStatsAction(product.id);
+                    if (res.error) toast.error(res.error);
+                    else {
+                      toast.success("Test scan & tap counters reset to 0");
+                      router.refresh();
+                    }
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset Test Counts
+                </Button>
+              </div>
               <InteractionsChart data={series} />
             </Card>
             <Card className="p-5 space-y-5">
