@@ -278,8 +278,12 @@ export function StandDesignsClient({
     return ids.size;
   }, [selectedProducts, getDesignForProduct]);
 
-  // Live styled QR inside the preview white box
+  // Live styled QR inside the preview white box (skipped for NFC tap-only designs)
   React.useEffect(() => {
+    if (previewDesign.tapOnly) {
+      setPreviewQrUrl("");
+      return;
+    }
     let active = true;
     (async () => {
       const QRCodeStyling = (await import("qr-code-styling")).default;
@@ -349,45 +353,48 @@ export function StandDesignsClient({
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bgImg, 0, 0, outputPx, outputPx);
 
-    const box = design.qrBox;
-    const bx = box.x * outputPx;
-    const by = box.y * outputPx;
-    const bw = box.width * outputPx;
-    const bh = box.height * outputPx;
+    // Skip QR overlay on NFC tap-only designs (no white QR box)
+    if (!design.tapOnly) {
+      const box = design.qrBox;
+      const bx = box.x * outputPx;
+      const by = box.y * outputPx;
+      const bw = box.width * outputPx;
+      const bh = box.height * outputPx;
 
-    const padRatio = innerPaddingPct / 100;
-    const innerSide = Math.round(Math.min(bw, bh) * (1 - padRatio * 2));
-    const dx = Math.round(bx + (bw - innerSide) / 2);
-    const dy = Math.round(by + (bh - innerSide) / 2);
+      const padRatio = innerPaddingPct / 100;
+      const innerSide = Math.round(Math.min(bw, bh) * (1 - padRatio * 2));
+      const dx = Math.round(bx + (bw - innerSide) / 2);
+      const dy = Math.round(by + (bh - innerSide) / 2);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(dx - 2, dy - 2, innerSide + 4, innerSide + 4);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(dx - 2, dy - 2, innerSide + 4, innerSide + 4);
 
-    const qrLink = product
-      ? buildQrLink(product.qr_short_code, baseUrl)
-      : `${baseUrl}/q/sample1`;
-    const cfg = buildDesignQrConfig(design, {
-      colorMode,
-      customColor,
-      dotsType,
-      cornersSquareType,
-      cornersDotType,
-      useLogo: useProductLogo,
-      logoUrl: product?.qr_config?.logoUrl ?? settings.default_qr_config?.logoUrl ?? null,
-    });
+      const qrLink = product
+        ? buildQrLink(product.qr_short_code, baseUrl)
+        : `${baseUrl}/q/sample1`;
+      const cfg = buildDesignQrConfig(design, {
+        colorMode,
+        customColor,
+        dotsType,
+        cornersSquareType,
+        cornersDotType,
+        useLogo: useProductLogo,
+        logoUrl: product?.qr_config?.logoUrl ?? settings.default_qr_config?.logoUrl ?? null,
+      });
 
-    const qrSizePx = Math.max(700, Math.round(innerSide * 1.4));
-    const instance = new QRCodeStyling(buildQrStylingOptions(qrLink, cfg, qrSizePx));
-    const raw = await instance.getRawData("png");
-    if (!raw) throw new Error("QR generation failed");
-    const blob =
-      raw instanceof Blob ? raw : new Blob([new Uint8Array(raw)], { type: "image/png" });
-    const qrObjUrl = URL.createObjectURL(blob);
-    try {
-      const qrImg = await loadImage(qrObjUrl);
-      ctx.drawImage(qrImg, dx, dy, innerSide, innerSide);
-    } finally {
-      URL.revokeObjectURL(qrObjUrl);
+      const qrSizePx = Math.max(700, Math.round(innerSide * 1.4));
+      const instance = new QRCodeStyling(buildQrStylingOptions(qrLink, cfg, qrSizePx));
+      const raw = await instance.getRawData("png");
+      if (!raw) throw new Error("QR generation failed");
+      const blob =
+        raw instanceof Blob ? raw : new Blob([new Uint8Array(raw)], { type: "image/png" });
+      const qrObjUrl = URL.createObjectURL(blob);
+      try {
+        const qrImg = await loadImage(qrObjUrl);
+        ctx.drawImage(qrImg, dx, dy, innerSide, innerSide);
+      } finally {
+        URL.revokeObjectURL(qrObjUrl);
+      }
     }
 
     if (showCodeTag && product) {
@@ -826,6 +833,11 @@ export function StandDesignsClient({
                       loading="lazy"
                       className="h-full w-full object-cover"
                     />
+                    {design.tapOnly && (
+                      <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-white">
+                        Tap Only
+                      </span>
+                    )}
                     {active && (
                       <span className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink shadow-sm">
                         <Check className="h-3 w-3" strokeWidth={3} />
@@ -848,8 +860,13 @@ export function StandDesignsClient({
         <Card className="p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-foreground">
-                {previewDesign.name}
+              <h2 className="truncate text-sm font-semibold text-foreground flex items-center gap-2">
+                <span className="truncate">{previewDesign.name}</span>
+                {previewDesign.tapOnly && (
+                  <span className="shrink-0 rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                    NFC Tap-Only
+                  </span>
+                )}
               </h2>
               <p className="truncate text-[11px] text-muted">
                 {previewProduct
@@ -898,7 +915,7 @@ export function StandDesignsClient({
               alt={previewDesign.name}
               className="h-full w-full object-cover"
             />
-            {previewQrUrl && (
+            {previewQrUrl && !previewDesign.tapOnly && (
               <div
                 className="pointer-events-none absolute flex items-center justify-center bg-white"
                 style={{

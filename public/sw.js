@@ -2,7 +2,7 @@
 // Caches ONLY immutable static assets, icons, and the offline fallback page.
 // NEVER intercepts /q/, /n/, /s/, /api/, /login, Server Actions, or cross-origin requests.
 
-const CACHE_NAME = "tapsync-static-v6";
+const CACHE_NAME = "tapsync-static-v7";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   OFFLINE_URL,

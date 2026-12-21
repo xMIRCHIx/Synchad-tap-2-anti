@@ -20,6 +20,8 @@ export interface StandDesign {
   accentSwatch: string;
   /** Matched dark ink color from the artwork for a cohesive print look */
   matchedQrColor: string;
+  /** True for NFC tap-only stands with no QR white box */
+  tapOnly?: boolean;
   qrBox: StandDesignQrBox;
 }
 
@@ -369,6 +371,123 @@ export const STAND_DESIGNS: StandDesign[] = [
     accentSwatch: "#fbcfe8",
     matchedQrColor: "#4f0d16",
     qrBox: { x: 0.5275, y: 0.3833, width: 0.4192, height: 0.4167 },
+  },
+
+  // --- GOOGLE REVIEWS BATCH 4 (3) ---
+  {
+    id: "google-tap-only",
+    name: "Classic 5-Star Tap Only",
+    subtitle: "NFC only · No QR code",
+    platform: "google_review",
+    style: "minimal",
+    imagePath: "/designs/google-tap-only.jpg",
+    accentSwatch: "#1d4ed8",
+    matchedQrColor: "#0a1e5c",
+    tapOnly: true,
+    qrBox: { x: 0.5, y: 0.5, width: 0.3, height: 0.3 },
+  },
+  {
+    id: "navy-gold-mandala",
+    name: "Navy Gold Guilloche",
+    subtitle: "Corporate · Gold mandala",
+    platform: "google_review",
+    style: "luxury",
+    imagePath: "/designs/navy-gold-mandala.jpg",
+    accentSwatch: "#0a1a4a",
+    matchedQrColor: "#05133d",
+    qrBox: { x: 0.5375, y: 0.4, width: 0.4117, height: 0.41 },
+  },
+  {
+    id: "pixel-mobile-bot",
+    name: "Pixel Mobile Robot",
+    subtitle: "Tech shop · Mobile store",
+    platform: "google_review",
+    style: "cute",
+    imagePath: "/designs/pixel-mobile-bot.jpg",
+    accentSwatch: "#93c5fd",
+    matchedQrColor: "#0a1a4a",
+    qrBox: { x: 0.5167, y: 0.3467, width: 0.4275, height: 0.4267 },
+  },
+
+  // --- INSTAGRAM (4) ---
+  {
+    id: "insta-neon-lens",
+    name: "Neon Camera Lens",
+    subtitle: "Dark neon · Glass lens NFC",
+    platform: "instagram",
+    style: "luxury",
+    imagePath: "/designs/insta-neon-lens.jpg",
+    accentSwatch: "#a21caf",
+    matchedQrColor: "#6b0f6e",
+    qrBox: { x: 0.5223, y: 0.37, width: 0.4226, height: 0.4115 },
+  },
+  {
+    id: "insta-classic-wave",
+    name: "Classic Insta Wave",
+    subtitle: "Gradient top · Clean white",
+    platform: "instagram",
+    style: "minimal",
+    imagePath: "/designs/insta-classic-wave.jpg",
+    accentSwatch: "#ec4899",
+    matchedQrColor: "#9b1c6d",
+    qrBox: { x: 0.5885, y: 0.5813, width: 0.2959, height: 0.2847 },
+  },
+  {
+    id: "insta-raccoon",
+    name: "Raccoon Selfie",
+    subtitle: "Cute pastel · Purple scarf",
+    platform: "instagram",
+    style: "cute",
+    imagePath: "/designs/insta-raccoon.jpg",
+    accentSwatch: "#c4b5fd",
+    matchedQrColor: "#4c1d73",
+    qrBox: { x: 0.5167, y: 0.3309, width: 0.4442, height: 0.4418 },
+  },
+  {
+    id: "insta-camera-cat",
+    name: "Camera Cat",
+    subtitle: "Cute bow · Polaroid NFC",
+    platform: "instagram",
+    style: "cute",
+    imagePath: "/designs/insta-camera-cat.jpg",
+    accentSwatch: "#f5d0fe",
+    matchedQrColor: "#5c1a6e",
+    qrBox: { x: 0.5175, y: 0.3246, width: 0.4155, height: 0.4242 },
+  },
+
+  // --- WHATSAPP (3) ---
+  {
+    id: "wa-emerald-gold",
+    name: "Emerald Gold Waves",
+    subtitle: "Luxury green · Gold rim",
+    platform: "whatsapp",
+    style: "luxury",
+    imagePath: "/designs/wa-emerald-gold.jpg",
+    accentSwatch: "#047857",
+    matchedQrColor: "#064026",
+    qrBox: { x: 0.5311, y: 0.3716, width: 0.4011, height: 0.4011 },
+  },
+  {
+    id: "wa-classic-wave",
+    name: "Classic WhatsApp Wave",
+    subtitle: "Clean green · Chat badge",
+    platform: "whatsapp",
+    style: "minimal",
+    imagePath: "/designs/wa-classic-wave.jpg",
+    accentSwatch: "#16a34a",
+    matchedQrColor: "#075e34",
+    qrBox: { x: 0.5742, y: 0.5558, width: 0.3022, height: 0.2951 },
+  },
+  {
+    id: "wa-garden-frog",
+    name: "Garden Frog",
+    subtitle: "Cute daisy · Pastel green",
+    platform: "whatsapp",
+    style: "cute",
+    imagePath: "/designs/wa-garden-frog.jpg",
+    accentSwatch: "#bbf7d0",
+    matchedQrColor: "#0f4f1d",
+    qrBox: { x: 0.5199, y: 0.3692, width: 0.425, height: 0.4075 },
   },
 ];
 
