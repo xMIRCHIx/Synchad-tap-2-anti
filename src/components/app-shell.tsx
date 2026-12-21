@@ -28,6 +28,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { CommandPalette } from "@/components/command-palette";
 import { SessionKeepAlive, usePwaInstall } from "@/components/pwa-provider";
+import { RouteWarmer } from "@/components/route-warmer";
 import { cn } from "@/lib/utils";
 import type { AdminUser, WorkspaceSettings } from "@/types/database";
 import { toast } from "sonner";
@@ -191,6 +192,7 @@ export function AppShell({
           <Link
             key={item.href}
             href={item.href}
+            prefetch={false}
             onClick={() => handleNavClick(item.href)}
             title={collapsed && !isMobile ? item.label : undefined}
             className={cn(
@@ -307,6 +309,7 @@ export function AppShell({
   return (
     <div className="flex min-h-screen bg-background bg-canvas-dots">
       <SessionKeepAlive />
+      <RouteWarmer />
       {navLoading && (
         <div
           aria-hidden="true"
@@ -463,6 +466,7 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 onClick={() => handleNavClick(item.href)}
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium active:scale-95",

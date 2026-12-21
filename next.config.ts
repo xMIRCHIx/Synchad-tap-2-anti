@@ -8,10 +8,10 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "15mb",
     },
-    // Keep visited pages in client Router Cache so Home -> Products -> Home is 0ms instant (invalidated automatically on edits)
+    // Keep visited & background-preloaded pages in client Router Cache for instant 0ms tab switches
     staleTimes: {
-      dynamic: 120,
-      static: 300,
+      dynamic: 300,
+      static: 600,
     },
   },
   async headers() {
