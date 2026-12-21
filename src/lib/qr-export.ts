@@ -73,6 +73,23 @@ export async function downloadSingleQrPng(item: QrExportItem, fallbackConfig?: Q
   });
 }
 
+export async function downloadSingleQrSvg(item: QrExportItem, fallbackConfig?: QrConfig) {
+  const QRCodeStyling = (await import("qr-code-styling")).default;
+  const cfg: QrConfig = {
+    ...DEFAULT_QR_CONFIG,
+    ...(fallbackConfig ?? {}),
+    ...(item.qr_config ?? {}),
+  };
+  const instance = new QRCodeStyling({
+    ...buildQrStylingOptions(item.qr_link, cfg, 1000),
+    type: "svg",
+  });
+  await instance.download({
+    name: `${item.product_code}-qr`,
+    extension: "svg",
+  });
+}
+
 export async function downloadBulkQrZip(
   items: QrExportItem[],
   zipFilename: string,

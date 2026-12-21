@@ -13,18 +13,31 @@ export default async function CustomersPage() {
     supabase.from("customers").select("*").order("created_at", { ascending: false }),
     supabase
       .from("products")
-      .select("customer_id, selling_price, amount_paid, qr_scan_count, nfc_tap_count")
+      .select("id, product_code, name, product_type, status, customer_id, selling_price, amount_paid, payment_status, qr_scan_count, nfc_tap_count")
       .not("customer_id", "is", null),
   ]);
 
   const rawCustomers = (customersRes.data ?? []) as Customer[];
   const products = (productsRes.data ?? []) as Pick<
     Product,
-    "customer_id" | "selling_price" | "amount_paid" | "qr_scan_count" | "nfc_tap_count"
+    | "id"
+    | "product_code"
+    | "name"
+    | "product_type"
+    | "status"
+    | "customer_id"
+    | "selling_price"
+    | "amount_paid"
+    | "payment_status"
+    | "qr_scan_count"
+    | "nfc_tap_count"
   >[];
+
+  const productsByCustomer: Record<string, typeof products> = {};
 
   const customers: CustomerWithStats[] = rawCustomers.map((c) => {
     const owned = products.filter((p) => p.customer_id === c.id);
+    productsByCustomer[c.id] = owned;
     return {
       ...c,
       product_count: owned.length,
@@ -35,5 +48,11 @@ export default async function CustomersPage() {
     };
   });
 
-  return <CustomersClient customers={customers} settings={settings} />;
+  return (
+    <CustomersClient
+      customers={customers}
+      productsByCustomer={productsByCustomer}
+      settings={settings}
+    />
+  );
 }

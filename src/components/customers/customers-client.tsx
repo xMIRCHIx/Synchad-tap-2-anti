@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -11,7 +12,10 @@ import {
   MapPin,
   Pencil,
   Trash2,
+  Download,
+  ExternalLink,
 } from "lucide-react";
+import Papa from "papaparse";
 import { toast } from "sonner";
 import {
   Button,
@@ -20,23 +24,69 @@ import {
   Label,
   Modal,
   Textarea,
+  Badge,
 } from "@/components/ui/primitives";
 import { deleteCustomerAction, upsertCustomerAction } from "@/lib/actions";
+import { PAYMENT_STATUS_META, getProductTypeMeta } from "@/lib/constants";
 import { formatCurrency, formatNumber } from "@/lib/utils";
-import type { CustomerWithStats, WorkspaceSettings } from "@/types/database";
+import type { CustomerWithStats, Product, WorkspaceSettings } from "@/types/database";
+
+type LinkedCustomerProduct = Pick<
+  Product,
+  | "id"
+  | "product_code"
+  | "name"
+  | "product_type"
+  | "status"
+  | "customer_id"
+  | "selling_price"
+  | "amount_paid"
+  | "payment_status"
+  | "qr_scan_count"
+  | "nfc_tap_count"
+>;
 
 export function CustomersClient({
   customers,
+  productsByCustomer,
   settings,
 }: {
   customers: CustomerWithStats[];
+  productsByCustomer: Record<string, LinkedCustomerProduct[]>;
   settings: WorkspaceSettings;
 }) {
   const router = useRouter();
   const [search, setSearch] = React.useState("");
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<CustomerWithStats | null>(null);
+  const [viewingCustomer, setViewingCustomer] = React.useState<CustomerWithStats | null>(null);
   const [saving, setSaving] = React.useState(false);
+
+  function handleExportCsv() {
+    const csv = Papa.unparse(
+      customers.map((c) => ({
+        name: c.name,
+        business_name: c.business_name || "",
+        phone: c.phone || "",
+        email: c.email || "",
+        city: c.city || "",
+        units: c.product_count,
+        total_billed: c.total_selling,
+        total_paid: c.total_paid,
+        pending_dues: Math.max(0, c.total_selling - c.total_paid),
+        qr_scans: c.total_scans,
+        nfc_taps: c.total_taps,
+      }))
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tapsync-customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${customers.length} customers to CSV`);
+  }
 
   const [name, setName] = React.useState("");
   const [businessName, setBusinessName] = React.useState("");
@@ -129,9 +179,14 @@ export function CustomersClient({
             Reusable business directory — track total products sold, scans, and pending dues per client.
           </p>
         </div>
-        <Button variant="primary" onClick={openNew}>
-          <Plus className="h-4 w-4" /> Add Customer
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={handleExportCsv}>
+            <Download className="h-4 w-4" /> Export CSV
+          </Button>
+          <Button variant="primary" onClick={openNew}>
+            <Plus className="h-4 w-4" /> Add Customer
+          </Button>
+        </div>
       </div>
 
       <Card className="p-3.5">
@@ -210,31 +265,56 @@ export function CustomersClient({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-muted/50 p-3 text-center tabular-nums">
-                  <div>
-                    <div className="text-[10px] uppercase text-muted">Units</div>
-                    <div className="mt-0.5 text-sm font-semibold text-foreground">
-                      {c.product_count}
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewingCustomer(c)}
+                    className="grid w-full cursor-pointer grid-cols-3 gap-2 rounded-xl bg-surface-muted/55 p-3 text-center tabular-nums transition hover:bg-surface-muted"
+                    title="View linked products"
+                  >
+                    <div>
+                      <div className="text-[10px] uppercase text-muted">Units</div>
+                      <div className="mt-0.5 text-sm font-semibold text-foreground">
+                        {c.product_count}
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] uppercase text-muted">Scans+Taps</div>
-                    <div className="mt-0.5 text-sm font-semibold text-foreground">
-                      {formatNumber(c.total_scans + c.total_taps)}
+                    <div>
+                      <div className="text-[10px] uppercase text-muted">Scans+Taps</div>
+                      <div className="mt-0.5 text-sm font-semibold text-foreground">
+                        {formatNumber(c.total_scans + c.total_taps)}
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] uppercase text-muted">Dues</div>
-                    <div
-                      className={`mt-0.5 text-sm font-semibold ${
-                        dues > 0
-                          ? "text-amber-600 dark:text-amber-400"
-                          : "text-emerald-600 dark:text-emerald-400"
-                      }`}
-                    >
-                      {formatCurrency(dues, settings.currency_symbol, settings.currency_code)}
+                    <div>
+                      <div className="text-[10px] uppercase text-muted">Dues</div>
+                      <div
+                        className={`mt-0.5 text-sm font-semibold ${
+                          dues > 0
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-emerald-600 dark:text-emerald-400"
+                        }`}
+                      >
+                        {formatCurrency(dues, settings.currency_symbol, settings.currency_code)}
+                      </div>
                     </div>
-                  </div>
+                  </button>
+                  {c.total_selling > 0 && (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] text-muted tabular-nums">
+                        <span>Paid progress</span>
+                        <span>
+                          {Math.min(100, Math.round((c.total_paid / c.total_selling) * 100))}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-border/80">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                          style={{
+                            width: `${Math.min(100, Math.round((c.total_paid / c.total_selling) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </Card>
             );
@@ -322,6 +402,62 @@ export function CustomersClient({
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(viewingCustomer)}
+        onClose={() => setViewingCustomer(null)}
+        title={viewingCustomer?.business_name || viewingCustomer?.name || "Customer Products"}
+        description={`${viewingCustomer?.product_count ?? 0} linked smart product(s)`}
+        size="lg"
+      >
+        {viewingCustomer && (() => {
+          const linked = productsByCustomer[viewingCustomer.id] || [];
+          if (linked.length === 0) {
+            return (
+              <div className="py-10 text-center text-xs text-muted">
+                No products assigned to this customer yet. Assign products from the Products page or Bulk Batches.
+              </div>
+            );
+          }
+          return (
+            <div className="divide-y divide-border">
+              {linked.map((p) => {
+                const tMeta = getProductTypeMeta(p.product_type);
+                const pMeta = PAYMENT_STATUS_META[p.payment_status];
+                return (
+                  <Link
+                    key={p.id}
+                    href={`/products/${p.id}`}
+                    className="flex items-center justify-between gap-3 py-3 transition hover:bg-surface-muted/40 -mx-2 px-2 rounded-xl"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-foreground">
+                          {p.product_code}
+                        </span>
+                        <Badge className={tMeta.badgeClass}>{tMeta.shortLabel}</Badge>
+                        <Badge className={pMeta.badgeClass}>{pMeta.label}</Badge>
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-muted">{p.name}</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-4 text-right text-xs tabular-nums">
+                      <div>
+                        <span className="text-qr">{p.qr_scan_count}</span>
+                        {" / "}
+                        <span className="text-nfc">{p.nfc_tap_count}</span>
+                      </div>
+                      <div className="font-medium text-foreground">
+                        {formatCurrency(p.selling_price, settings.currency_symbol, settings.currency_code)}
+                      </div>
+                      <ExternalLink className="h-3.5 w-3.5 text-muted" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );

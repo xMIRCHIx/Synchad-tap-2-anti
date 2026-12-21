@@ -14,6 +14,9 @@ import {
   Move,
   Printer,
   Check,
+  AlignHorizontalJustifyCenter,
+  AlignVerticalJustifyCenter,
+  RotateCcw,
 } from "lucide-react";
 import JSZip from "jszip";
 import { PDFDocument, rgb } from "pdf-lib";
@@ -942,35 +945,71 @@ export function PrintStudioClient({
                 Drag QR box to move · Drag teal corner handle to resize
               </p>
             </div>
-            {selectedProducts.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className="h-7 w-7"
-                  onClick={() =>
-                    setPreviewIndex(
-                      (i) => (i - 1 + selectedProducts.length) % selectedProducts.length
-                    )
-                  }
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <span className="font-mono text-[11px] text-muted min-w-[44px] text-center">
-                  {(previewIndex % selectedProducts.length) + 1}/{selectedProducts.length}
-                </span>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className="h-7 w-7"
-                  onClick={() =>
-                    setPreviewIndex((i) => (i + 1) % selectedProducts.length)
-                  }
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-[11px]"
+                title="Center horizontally"
+                onClick={() => {
+                  setQrBox((b) => ({ ...b, x: (1 - b.size) / 2 }));
+                  toast.success("Centered horizontally");
+                }}
+              >
+                <AlignHorizontalJustifyCenter className="h-3.5 w-3.5" /> H
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-[11px]"
+                title="Center vertically"
+                onClick={() => {
+                  const qrH = qrBox.size * (widthValue / Math.max(0.1, heightValue));
+                  setQrBox((b) => ({ ...b, y: Math.max(0, (1 - qrH) / 2) }));
+                  toast.success("Centered vertically");
+                }}
+              >
+                <AlignVerticalJustifyCenter className="h-3.5 w-3.5" /> V
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-7 w-7"
+                title="Reset QR position"
+                onClick={() => setQrBox(DEFAULT_QR_BOX)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </Button>
+              {selectedProducts.length > 0 && (
+                <>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-7 w-7"
+                    onClick={() =>
+                      setPreviewIndex(
+                        (i) => (i - 1 + selectedProducts.length) % selectedProducts.length
+                      )
+                    }
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="font-mono text-[11px] text-muted min-w-[40px] text-center">
+                    {(previewIndex % selectedProducts.length) + 1}/{selectedProducts.length}
+                  </span>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-7 w-7"
+                    onClick={() =>
+                      setPreviewIndex((i) => (i + 1) % selectedProducts.length)
+                    }
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-border bg-surface-muted/40 p-5">
@@ -999,6 +1038,10 @@ export function PrintStudioClient({
                   </p>
                 </div>
               )}
+
+              {/* Center crosshair snap guides */}
+              <div className="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-px border-l border-dashed border-accent/25" />
+              <div className="pointer-events-none absolute right-0 left-0 top-1/2 -translate-y-px border-t border-dashed border-accent/25" />
 
               {/* Draggable QR Overlay */}
               <div

@@ -17,7 +17,9 @@ import {
   Sun,
   Moon,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
+import { searchCommandPaletteAction } from "@/lib/actions";
 
 interface CommandItem {
   id: string;
@@ -39,9 +41,14 @@ export function CommandPalette({
   const { theme, setTheme } = useTheme();
   const [query, setQuery] = React.useState("");
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const [searching, setSearching] = React.useState(false);
+  const [liveResults, setLiveResults] = React.useState<{
+    products: { id: string; product_code: string; name: string; product_type: string }[];
+    customers: { id: string; name: string; business_name: string | null; city: string | null }[];
+  }>({ products: [], customers: [] });
   const inputRef = React.useRef<HTMLInputElement>(null);
 
-  const items = React.useMemo<CommandItem[]>(() => {
+  const staticItems = React.useMemo<CommandItem[]>(() => {
     const go = (href: string) => () => {
       onClose();
       router.push(href);
@@ -74,77 +81,81 @@ export function CommandPalette({
           onClose();
         },
       },
-      {
-        id: "nav-overview",
-        label: "Overview Dashboard",
-        hint: "Revenue, scans & pipeline",
-        group: "Navigate",
-        icon: LayoutDashboard,
-        onSelect: go("/"),
-      },
-      {
-        id: "nav-products",
-        label: "Products",
-        hint: "Edit links, prices & QRs",
-        group: "Navigate",
-        icon: QrCode,
-        onSelect: go("/products"),
-      },
-      {
-        id: "nav-batches",
-        label: "Bulk Batches",
-        hint: "Manage lots & ZIP downloads",
-        group: "Navigate",
-        icon: Layers,
-        onSelect: go("/batches"),
-      },
-      {
-        id: "nav-print",
-        label: "Print Studio",
-        hint: "300 DPI stand composer",
-        group: "Navigate",
-        icon: Printer,
-        onSelect: go("/print-studio"),
-      },
-      {
-        id: "nav-customers",
-        label: "Customers CRM",
-        hint: "Clients & pending dues",
-        group: "Navigate",
-        icon: Users,
-        onSelect: go("/customers"),
-      },
-      {
-        id: "nav-analytics",
-        label: "Analytics",
-        hint: "Trends & OS breakdown",
-        group: "Navigate",
-        icon: BarChart3,
-        onSelect: go("/analytics"),
-      },
-      {
-        id: "nav-settings",
-        label: "Settings",
-        hint: "Brand, pricing & env",
-        group: "Navigate",
-        icon: Settings,
-        onSelect: go("/settings"),
-      },
+      { id: "nav-overview", label: "Overview Dashboard", hint: "Revenue, scans & pipeline", group: "Navigate", icon: LayoutDashboard, onSelect: go("/") },
+      { id: "nav-products", label: "Products", hint: "Edit links, prices & QRs", group: "Navigate", icon: QrCode, onSelect: go("/products") },
+      { id: "nav-batches", label: "Bulk Batches", hint: "Manage lots & ZIP downloads", group: "Navigate", icon: Layers, onSelect: go("/batches") },
+      { id: "nav-print", label: "Print Studio", hint: "300 DPI stand composer", group: "Navigate", icon: Printer, onSelect: go("/print-studio") },
+      { id: "nav-customers", label: "Customers CRM", hint: "Clients & pending dues", group: "Navigate", icon: Users, onSelect: go("/customers") },
+      { id: "nav-analytics", label: "Analytics", hint: "Trends & OS breakdown", group: "Navigate", icon: BarChart3, onSelect: go("/analytics") },
+      { id: "nav-settings", label: "Settings & API Keys", hint: "Brand, QR, env & backup", group: "Navigate", icon: Settings, onSelect: go("/settings") },
     ];
   }, [router, onClose, theme, setTheme]);
 
-  const filtered = React.useMemo(() => {
+  // Debounced live Supabase search for products & customers
+  React.useEffect(() => {
+    const q = query.trim();
+    if (!open || q.length < 2) {
+      setLiveResults({ products: [], customers: [] });
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await searchCommandPaletteAction(q);
+        setLiveResults({
+          products: res.products as typeof liveResults.products,
+          customers: res.customers as typeof liveResults.customers,
+        });
+      } catch {
+        setLiveResults({ products: [], customers: [] });
+      } finally {
+        setSearching(false);
+      }
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query, open]);
+
+  const filtered = React.useMemo<CommandItem[]>(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (i) => i.label.toLowerCase().includes(q) || i.hint.toLowerCase().includes(q)
-    );
-  }, [items, query]);
+    const matchedStatic = q
+      ? staticItems.filter(
+          (i) => i.label.toLowerCase().includes(q) || i.hint.toLowerCase().includes(q)
+        )
+      : staticItems;
+
+    const prodItems: CommandItem[] = liveResults.products.map((p) => ({
+      id: `prod-${p.id}`,
+      label: `${p.product_code} · ${p.name}`,
+      hint: "Open Product Studio",
+      group: "Matching Products",
+      icon: QrCode,
+      onSelect: () => {
+        onClose();
+        router.push(`/products/${p.id}`);
+      },
+    }));
+
+    const custItems: CommandItem[] = liveResults.customers.map((c) => ({
+      id: `cust-${c.id}`,
+      label: c.business_name || c.name,
+      hint: [c.business_name ? c.name : null, c.city].filter(Boolean).join(" · ") || "Customer",
+      group: "Matching Customers",
+      icon: Users,
+      onSelect: () => {
+        onClose();
+        router.push("/customers");
+      },
+    }));
+
+    return [...prodItems, ...custItems, ...matchedStatic];
+  }, [staticItems, liveResults, query, onClose, router]);
 
   React.useEffect(() => {
     if (open) {
       setQuery("");
       setActiveIndex(0);
+      setLiveResults({ products: [], customers: [] });
       setTimeout(() => inputRef.current?.focus(), 30);
     }
   }, [open]);
@@ -156,9 +167,8 @@ export function CommandPalette({
   React.useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onClose();
-      } else if (e.key === "ArrowDown") {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowDown") {
         e.preventDefault();
         setActiveIndex((i) => (i + 1) % Math.max(1, filtered.length));
       } else if (e.key === "ArrowUp") {
@@ -178,7 +188,7 @@ export function CommandPalette({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]">
+        <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[11vh]">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -195,12 +205,16 @@ export function CommandPalette({
             className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-border-strong bg-surface shadow-2xl"
           >
             <div className="flex items-center gap-3 border-b border-border px-4 py-3">
-              <Search className="h-4 w-4 text-muted shrink-0" />
+              {searching ? (
+                <Loader2 className="h-4 w-4 animate-spin text-accent shrink-0" />
+              ) : (
+                <Search className="h-4 w-4 text-muted shrink-0" />
+              )}
               <input
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Type a command or jump to page..."
+                placeholder="Search products, customers, or jump to page..."
                 className="w-full bg-transparent text-sm text-foreground placeholder:text-muted/70 focus:outline-none"
               />
               <kbd className="rounded-md border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] text-muted">
@@ -208,10 +222,10 @@ export function CommandPalette({
               </kbd>
             </div>
 
-            <div className="max-h-[340px] overflow-y-auto p-2">
+            <div className="max-h-[360px] overflow-y-auto p-2">
               {filtered.length === 0 ? (
                 <div className="py-10 text-center text-xs text-muted">
-                  No matching commands found.
+                  No matching commands, products, or customers found.
                 </div>
               ) : (
                 groups.map((group) => (
@@ -264,7 +278,7 @@ export function CommandPalette({
             </div>
 
             <div className="flex items-center justify-between border-t border-border bg-surface-muted/40 px-4 py-2 text-[10px] text-muted">
-              <span>Use ↑ ↓ to navigate · Enter to run</span>
+              <span>Live DB search · ↑ ↓ to move · Enter to open</span>
               <span className="font-mono">Ctrl + K</span>
             </div>
           </motion.div>

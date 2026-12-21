@@ -57,6 +57,7 @@ import {
   buildQrStylingOptions,
   downloadBulkQrZip,
   downloadSingleQrPng,
+  downloadSingleQrSvg,
 } from "@/lib/qr-export";
 import type {
   Batch,
@@ -969,9 +970,10 @@ function QuickQrPreviewModal({
           </div>
         </div>
 
-        <div className="grid w-full grid-cols-2 gap-2 pt-1">
+        <div className="grid w-full grid-cols-3 gap-2 pt-1">
           <Button
             variant="primary"
+            size="sm"
             onClick={async () => {
               await downloadSingleQrPng(
                 {
@@ -985,13 +987,31 @@ function QuickQrPreviewModal({
               toast.success(`Downloaded ${product.product_code}-qr.png`);
             }}
           >
-            <Download className="h-4 w-4" /> QR PNG
+            <Download className="h-3.5 w-3.5" /> PNG
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              await downloadSingleQrSvg(
+                {
+                  product_code: product.product_code,
+                  name: product.name,
+                  qr_link: qrLink,
+                  qr_config: product.qr_config,
+                },
+                settings.default_qr_config
+              );
+              toast.success(`Downloaded ${product.product_code}-qr.svg`);
+            }}
+          >
+            <Download className="h-3.5 w-3.5" /> SVG
           </Button>
           <Link
             href={`/products/${product.id}`}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-surface text-sm font-medium text-foreground hover:bg-surface-muted"
+            className="inline-flex h-8 items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-foreground hover:bg-surface-muted"
           >
-            Customize QR
+            Studio
           </Link>
         </div>
       </div>

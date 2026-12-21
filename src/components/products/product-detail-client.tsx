@@ -11,7 +11,6 @@ import {
   Nfc,
   UserCheck,
   BarChart3,
-  Copy,
   ExternalLink,
   Save,
   Trash2,
@@ -127,15 +126,6 @@ export function ProductDetailClient({
     (Number(sellingPrice) || 0) -
       (paymentStatus === "paid" ? Number(sellingPrice) || 0 : Number(amountPaid) || 0)
   );
-
-  async function copyText(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${label} copied`);
-    } catch {
-      toast.error("Copy failed");
-    }
-  }
 
   async function handleToggleStatus() {
     const next = status === "active" ? "inactive" : "active";

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { requireAdmin } from "@/lib/supabase/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
@@ -607,4 +609,225 @@ export async function updateWorkspaceSettingsAction(values: {
   if (error) return { error: error.message };
   revalidateAll();
   return { ok: true };
+}
+
+function maskSecret(value: string | undefined): string {
+  if (!value) return "";
+  if (value.length <= 8) return "••••••••";
+  return `${value.slice(0, 4)}••••••••${value.slice(-4)}`;
+}
+
+export async function getEnvConfigStatusAction() {
+  await requireAdmin();
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const envPath = path.resolve(process.cwd(), ".env.local");
+  const canEditLocalFile = !isServerless;
+
+  return {
+    canEditLocalFile,
+    isVercel: Boolean(process.env.VERCEL),
+    hasLocalEnvFile: canEditLocalFile && fs.existsSync(envPath),
+    values: {
+      NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || "",
+      REDIRECT_BASE_URL: process.env.REDIRECT_BASE_URL || "",
+      NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY_MASKED: maskSecret(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+      SUPABASE_SERVICE_ROLE_KEY_MASKED: maskSecret(process.env.SUPABASE_SERVICE_ROLE_KEY),
+      ANALYTICS_HASH_SALT_MASKED: maskSecret(process.env.ANALYTICS_HASH_SALT),
+      hasAnonKey: Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+      hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+      hasAnalyticsSalt: Boolean(process.env.ANALYTICS_HASH_SALT),
+    },
+  };
+}
+
+export async function updateLocalEnvConfigAction(patch: {
+  NEXT_PUBLIC_APP_URL?: string;
+  REDIRECT_BASE_URL?: string;
+  NEXT_PUBLIC_SUPABASE_URL?: string;
+  NEXT_PUBLIC_SUPABASE_ANON_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  ANALYTICS_HASH_SALT?: string;
+}) {
+  await requireAdmin();
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  if (isServerless) {
+    return {
+      error:
+        "Vercel uses read-only encrypted environment variables. Copy the updated .env block and paste it into Vercel → Project → Settings → Environment Variables, then redeploy.",
+    };
+  }
+
+  const ALLOWED_KEYS = new Set([
+    "NEXT_PUBLIC_APP_URL",
+    "REDIRECT_BASE_URL",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "ANALYTICS_HASH_SALT",
+  ]);
+
+  const urlKeys = new Set([
+    "NEXT_PUBLIC_APP_URL",
+    "REDIRECT_BASE_URL",
+    "NEXT_PUBLIC_SUPABASE_URL",
+  ]);
+
+  const sanitized: Record<string, string> = {};
+  for (const [k, raw] of Object.entries(patch)) {
+    if (!ALLOWED_KEYS.has(k) || typeof raw !== "string") continue;
+    const val = raw.trim().replace(/[\r\n]/g, "");
+    if (!val) continue;
+    if (urlKeys.has(k)) {
+      try {
+        const parsed = new URL(val);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          return { error: `${k} must start with http:// or https://` };
+        }
+        sanitized[k] = val.replace(/\/+$/, "");
+      } catch {
+        return { error: `${k} is not a valid URL.` };
+      }
+    } else {
+      sanitized[k] = val;
+    }
+  }
+
+  if (Object.keys(sanitized).length === 0) {
+    return { error: "Enter at least one value to update." };
+  }
+
+  const envPath = path.resolve(process.cwd(), ".env.local");
+  const existingLines = fs.existsSync(envPath)
+    ? fs.readFileSync(envPath, "utf8").split(/\r?\n/)
+    : [];
+
+  const updatedKeys = new Set<string>();
+  const nextLines = existingLines.map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) return line;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) return line;
+    const key = trimmed.slice(0, eq).trim();
+    if (key in sanitized) {
+      updatedKeys.add(key);
+      return `${key}=${sanitized[key]}`;
+    }
+    return line;
+  });
+
+  for (const [key, val] of Object.entries(sanitized)) {
+    if (!updatedKeys.has(key)) {
+      nextLines.push(`${key}=${val}`);
+    }
+  }
+
+  fs.writeFileSync(envPath, `${nextLines.join("\n").replace(/\n+$/, "")}\n`, "utf8");
+  return {
+    ok: true,
+    updatedKeys: Object.keys(sanitized),
+  };
+}
+
+export async function runHealthDiagnosticsAction() {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const start = Date.now();
+
+  const [
+    productsRes,
+    customersRes,
+    batchesRes,
+    scansRes,
+    templatesRes,
+    presetsRes,
+    bucketsRes,
+    rpcRes,
+  ] = await Promise.all([
+    supabase.from("products").select("id", { count: "exact", head: true }),
+    supabase.from("customers").select("id", { count: "exact", head: true }),
+    supabase.from("batches").select("id", { count: "exact", head: true }),
+    supabase.from("scan_events").select("id", { count: "exact", head: true }),
+    supabase.from("print_templates").select("id", { count: "exact", head: true }),
+    supabase.from("qr_presets").select("id", { count: "exact", head: true }),
+    supabase.storage.listBuckets(),
+    supabase.rpc("resolve_and_log_scan", {
+      p_code: "__health_probe__",
+      p_channel: "qr",
+    }),
+  ]);
+
+  const latencyMs = Date.now() - start;
+  const buckets = (bucketsRes.data ?? []).map((b) => b.id);
+
+  return {
+    ok: !productsRes.error && !rpcRes.error && !bucketsRes.error,
+    latencyMs,
+    checks: {
+      database: !productsRes.error,
+      redirectRpc: !rpcRes.error,
+      qrLogosBucket: buckets.includes("qr-logos"),
+      printTemplatesBucket: buckets.includes("print-templates"),
+    },
+    counts: {
+      products: productsRes.count ?? 0,
+      customers: customersRes.count ?? 0,
+      batches: batchesRes.count ?? 0,
+      scanEvents: scansRes.count ?? 0,
+      printTemplates: templatesRes.count ?? 0,
+      qrPresets: presetsRes.count ?? 0,
+    },
+    error: productsRes.error?.message || rpcRes.error?.message || bucketsRes.error?.message || null,
+  };
+}
+
+export async function exportWorkspaceBackupAction() {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+
+  const [settingsRes, customersRes, batchesRes, productsRes, presetsRes, templatesRes] =
+    await Promise.all([
+      supabase.from("workspace_settings").select("*").eq("id", 1).maybeSingle(),
+      supabase.from("customers").select("*").order("created_at", { ascending: false }),
+      supabase.from("batches").select("*").order("created_at", { ascending: false }),
+      supabase.from("products").select("*").order("created_at", { ascending: false }),
+      supabase.from("qr_presets").select("*").order("created_at", { ascending: true }),
+      supabase.from("print_templates").select("*").order("created_at", { ascending: false }),
+    ]);
+
+  return {
+    exported_at: new Date().toISOString(),
+    version: "1.0.0",
+    workspace_settings: settingsRes.data ?? null,
+    customers: customersRes.data ?? [],
+    batches: batchesRes.data ?? [],
+    products: productsRes.data ?? [],
+    qr_presets: presetsRes.data ?? [],
+    print_templates: templatesRes.data ?? [],
+  };
+}
+
+export async function searchCommandPaletteAction(query: string) {
+  await requireAdmin();
+  const q = query.trim().replace(/[%,()]/g, "");
+  if (!q) return { products: [], customers: [] };
+
+  const supabase = createSupabaseAdminClient();
+  const [prodRes, custRes] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id, product_code, name, product_type")
+      .or(`product_code.ilike.%${q}%,name.ilike.%${q}%,qr_short_code.ilike.%${q}%`)
+      .limit(5),
+    supabase
+      .from("customers")
+      .select("id, name, business_name, city")
+      .or(`name.ilike.%${q}%,business_name.ilike.%${q}%,phone.ilike.%${q}%`)
+      .limit(4),
+  ]);
+
+  return {
+    products: prodRes.data ?? [],
+    customers: custRes.data ?? [],
+  };
 }
