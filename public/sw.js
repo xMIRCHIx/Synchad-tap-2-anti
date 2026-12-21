@@ -2,7 +2,7 @@
 // Caches ONLY immutable static assets, icons, and the offline fallback page.
 // NEVER intercepts /q/, /n/, /s/, /api/, /login, Server Actions, or cross-origin requests.
 
-const CACHE_NAME = "tapsync-static-v3";
+const CACHE_NAME = "tapsync-static-v4";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -49,8 +49,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Immutable Next.js static bundles & icons: cache-first for zero-lag reloads
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  // Immutable Next.js static bundles, icons & stand design artworks: cache-first for 0ms loads
+  if (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/designs/")
+  ) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

@@ -14,6 +14,7 @@ import {
   QrCode,
   Users,
   Pencil,
+  Sparkles,
 } from "lucide-react";
 import Papa from "papaparse";
 import { toast } from "sonner";
@@ -314,10 +315,16 @@ export function BatchesClient({
                     <ExternalLink className="h-3.5 w-3.5" /> View Products
                   </Link>
                   <Link
-                    href={`/print-studio?batch=${b.id}`}
+                    href={`/designs?batch=${b.id}`}
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink hover:bg-accent-hover"
                   >
-                    <Printer className="h-3.5 w-3.5" /> Open in Print Studio
+                    <Sparkles className="h-3.5 w-3.5" /> Stand Designs
+                  </Link>
+                  <Link
+                    href={`/print-studio?batch=${b.id}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground hover:bg-surface-muted"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> Print Studio
                   </Link>
                   <Button
                     size="sm"

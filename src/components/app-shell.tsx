@@ -24,6 +24,7 @@ import {
   Plus,
   Download,
   MoreHorizontal,
+  Sparkles,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { CommandPalette } from "@/components/command-palette";
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/products", label: "Products", icon: QrCode },
   { href: "/batches", label: "Bulk Batches", icon: Layers },
+  { href: "/designs", label: "Stand Designs", icon: Sparkles },
   { href: "/print-studio", label: "Print Studio", icon: Printer },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
