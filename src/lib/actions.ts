@@ -1,0 +1,610 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import crypto from "node:crypto";
+import { requireAdmin } from "@/lib/supabase/auth";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  createBatchSchema,
+  createProductSchema,
+  customerSchema,
+  optionalUrlSchema,
+} from "@/lib/validators";
+import type {
+  PaymentStatus,
+  PrintLabelConfig,
+  PrintQrBox,
+  ProductStatus,
+  ProductType,
+  QrConfig,
+} from "@/types/database";
+
+const SHORT_CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+function generateShortCode(length = 7) {
+  const bytes = crypto.randomBytes(length);
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    out += SHORT_CODE_ALPHABET[bytes[i] % SHORT_CODE_ALPHABET.length];
+  }
+  return out;
+}
+
+async function generateUniqueShortCode(adminClient: ReturnType<typeof createSupabaseAdminClient>) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const candidate = generateShortCode(7);
+    const { data } = await adminClient
+      .from("products")
+      .select("id")
+      .or(`qr_short_code.eq.${candidate},nfc_short_code.eq.${candidate}`)
+      .limit(1);
+    if (!data || data.length === 0) return candidate;
+  }
+  return generateShortCode(9);
+}
+
+async function getNextProductCode(adminClient: ReturnType<typeof createSupabaseAdminClient>) {
+  const { data: rpcCode } = await adminClient.rpc("next_product_code");
+  if (typeof rpcCode === "string" && rpcCode.length > 0) return rpcCode;
+  const fallback = `TS-${String(Date.now()).slice(-6)}`;
+  return fallback;
+}
+
+function revalidateAll() {
+  revalidatePath("/");
+  revalidatePath("/products");
+  revalidatePath("/batches");
+  revalidatePath("/customers");
+  revalidatePath("/analytics");
+  revalidatePath("/print-studio");
+  revalidatePath("/settings");
+}
+
+export async function createProductAction(input: unknown) {
+  const admin = await requireAdmin();
+  const parsed = createProductSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || "Invalid product details." };
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const { data: settings } = await supabase
+    .from("workspace_settings")
+    .select("default_qr_config")
+    .eq("id", 1)
+    .maybeSingle();
+
+  const product_code = await getNextProductCode(supabase);
+  const qr_short_code = await generateUniqueShortCode(supabase);
+  const nfc_short_code = await generateUniqueShortCode(supabase);
+
+  const payload = parsed.data;
+  const customerId = payload.customer_id ? payload.customer_id : null;
+
+  const { data, error } = await supabase
+    .from("products")
+    .insert({
+      product_code,
+      qr_short_code,
+      nfc_short_code,
+      name: payload.name,
+      product_type: payload.product_type,
+      status: payload.status,
+      use_separate_urls: payload.use_separate_urls,
+      destination_url: payload.destination_url || null,
+      qr_url: payload.qr_url || null,
+      nfc_url: payload.nfc_url || null,
+      customer_id: customerId,
+      selling_price: payload.selling_price,
+      cost_price: payload.cost_price,
+      amount_paid:
+        payload.payment_status === "paid"
+          ? payload.selling_price
+          : payload.payment_status === "unpaid"
+            ? 0
+            : payload.amount_paid,
+      payment_status: payload.payment_status,
+      qr_config: settings?.default_qr_config ?? null,
+      notes: payload.notes || null,
+    })
+    .select()
+    .single();
+
+  if (error) return { error: error.message };
+
+  if (payload.destination_url || payload.qr_url || payload.nfc_url) {
+    await supabase.from("url_change_logs").insert({
+      product_id: data.id,
+      field: payload.use_separate_urls ? "qr_url" : "destination_url",
+      old_value: null,
+      new_value: payload.use_separate_urls
+        ? payload.qr_url || payload.destination_url || null
+        : payload.destination_url || null,
+      changed_by: admin.id,
+    });
+  }
+
+  revalidateAll();
+  return { data };
+}
+
+export async function updateProductDestinationAction(
+  productId: string,
+  values: {
+    use_separate_urls: boolean;
+    destination_url: string;
+    qr_url: string;
+    nfc_url: string;
+    status?: ProductStatus;
+  }
+) {
+  const admin = await requireAdmin();
+  const destCheck = optionalUrlSchema.safeParse(values.destination_url || "");
+  const qrCheck = optionalUrlSchema.safeParse(values.qr_url || "");
+  const nfcCheck = optionalUrlSchema.safeParse(values.nfc_url || "");
+
+  if (!destCheck.success) return { error: destCheck.error.issues[0]?.message || "Invalid URL" };
+  if (!qrCheck.success) return { error: qrCheck.error.issues[0]?.message || "Invalid QR URL" };
+  if (!nfcCheck.success) return { error: nfcCheck.error.issues[0]?.message || "Invalid NFC URL" };
+
+  const supabase = createSupabaseAdminClient();
+  const { data: existing, error: fetchError } = await supabase
+    .from("products")
+    .select("destination_url, qr_url, nfc_url, use_separate_urls, status")
+    .eq("id", productId)
+    .single();
+
+  if (fetchError || !existing) return { error: "Product not found." };
+
+  const nextDest = destCheck.data || null;
+  const nextQr = qrCheck.data || null;
+  const nextNfc = nfcCheck.data || null;
+  const nextStatus = values.status ?? existing.status;
+
+  const { error } = await supabase
+    .from("products")
+    .update({
+      use_separate_urls: values.use_separate_urls,
+      destination_url: nextDest,
+      qr_url: nextQr,
+      nfc_url: nextNfc,
+      status: nextStatus,
+    })
+    .eq("id", productId);
+
+  if (error) return { error: error.message };
+
+  const logs: {
+    product_id: string;
+    field: "destination_url" | "qr_url" | "nfc_url" | "use_separate_urls" | "status";
+    old_value: string | null;
+    new_value: string | null;
+    changed_by: string;
+  }[] = [];
+
+  if (existing.destination_url !== nextDest) {
+    logs.push({
+      product_id: productId,
+      field: "destination_url",
+      old_value: existing.destination_url,
+      new_value: nextDest,
+      changed_by: admin.id,
+    });
+  }
+  if (existing.qr_url !== nextQr) {
+    logs.push({
+      product_id: productId,
+      field: "qr_url",
+      old_value: existing.qr_url,
+      new_value: nextQr,
+      changed_by: admin.id,
+    });
+  }
+  if (existing.nfc_url !== nextNfc) {
+    logs.push({
+      product_id: productId,
+      field: "nfc_url",
+      old_value: existing.nfc_url,
+      new_value: nextNfc,
+      changed_by: admin.id,
+    });
+  }
+  if (existing.use_separate_urls !== values.use_separate_urls) {
+    logs.push({
+      product_id: productId,
+      field: "use_separate_urls",
+      old_value: String(existing.use_separate_urls),
+      new_value: String(values.use_separate_urls),
+      changed_by: admin.id,
+    });
+  }
+  if (existing.status !== nextStatus) {
+    logs.push({
+      product_id: productId,
+      field: "status",
+      old_value: existing.status,
+      new_value: nextStatus,
+      changed_by: admin.id,
+    });
+  }
+
+  if (logs.length > 0) {
+    await supabase.from("url_change_logs").insert(logs);
+  }
+
+  revalidatePath(`/products/${productId}`);
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function toggleProductStatusAction(productId: string, status: ProductStatus) {
+  const admin = await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const { data: existing } = await supabase
+    .from("products")
+    .select("status")
+    .eq("id", productId)
+    .single();
+
+  const { error } = await supabase.from("products").update({ status }).eq("id", productId);
+  if (error) return { error: error.message };
+
+  if (existing && existing.status !== status) {
+    await supabase.from("url_change_logs").insert({
+      product_id: productId,
+      field: "status",
+      old_value: existing.status,
+      new_value: status,
+      changed_by: admin.id,
+    });
+  }
+
+  revalidatePath(`/products/${productId}`);
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function updateProductDetailsAction(
+  productId: string,
+  values: {
+    name?: string;
+    product_type?: ProductType;
+    customer_id?: string | null;
+    selling_price?: number;
+    cost_price?: number;
+    amount_paid?: number;
+    payment_status?: PaymentStatus;
+    nfc_written?: boolean;
+    qr_printed?: boolean;
+    delivered?: boolean;
+    notes?: string | null;
+  }
+) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const patch: Record<string, unknown> = { ...values };
+  if (patch.customer_id === "") patch.customer_id = null;
+
+  const { error } = await supabase.from("products").update(patch).eq("id", productId);
+  if (error) return { error: error.message };
+
+  revalidatePath(`/products/${productId}`);
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function updateProductQrConfigAction(productId: string, config: QrConfig) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase
+    .from("products")
+    .update({ qr_config: config })
+    .eq("id", productId);
+  if (error) return { error: error.message };
+  revalidatePath(`/products/${productId}`);
+  return { ok: true };
+}
+
+export async function deleteProductsAction(ids: string[]) {
+  await requireAdmin();
+  if (!ids.length) return { error: "No products selected." };
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase.from("products").delete().in("id", ids);
+  if (error) return { error: error.message };
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function bulkUpdateProductsAction(
+  ids: string[],
+  patch: {
+    status?: ProductStatus;
+    nfc_written?: boolean;
+    qr_printed?: boolean;
+    delivered?: boolean;
+    payment_status?: PaymentStatus;
+    customer_id?: string | null;
+    selling_price?: number;
+    cost_price?: number;
+    amount_paid?: number;
+    destination_url?: string | null;
+  }
+) {
+  await requireAdmin();
+  if (!ids.length) return { error: "No products selected." };
+  const cleanPatch: Record<string, unknown> = { ...patch };
+  if (typeof patch.destination_url === "string") {
+    const check = optionalUrlSchema.safeParse(patch.destination_url);
+    if (!check.success) return { error: check.error.issues[0]?.message || "Invalid URL" };
+    cleanPatch.destination_url = check.data || null;
+  }
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase.from("products").update(cleanPatch).in("id", ids);
+  if (error) return { error: error.message };
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function updateBatchAction(
+  batchId: string,
+  values: {
+    name: string;
+    product_type?: ProductType;
+    unit_cost?: number;
+    default_selling_price?: number;
+    notes?: string | null;
+    apply_prices_to_units?: boolean;
+    apply_destination_url?: string;
+    apply_customer_id?: string | null;
+  }
+) {
+  await requireAdmin();
+  const cleanName = values.name.trim();
+  if (!cleanName) return { error: "Batch name is required." };
+
+  const supabase = createSupabaseAdminClient();
+  const batchPatch: Record<string, unknown> = {
+    name: cleanName,
+    notes: values.notes ? values.notes.trim() : null,
+  };
+  if (values.product_type) batchPatch.product_type = values.product_type;
+  if (typeof values.unit_cost === "number") batchPatch.unit_cost = Math.max(0, values.unit_cost);
+  if (typeof values.default_selling_price === "number") {
+    batchPatch.default_selling_price = Math.max(0, values.default_selling_price);
+  }
+
+  const { error } = await supabase.from("batches").update(batchPatch).eq("id", batchId);
+  if (error) return { error: error.message };
+
+  const unitPatch: Record<string, unknown> = {};
+  if (values.apply_prices_to_units) {
+    if (typeof values.unit_cost === "number") unitPatch.cost_price = Math.max(0, values.unit_cost);
+    if (typeof values.default_selling_price === "number") {
+      unitPatch.selling_price = Math.max(0, values.default_selling_price);
+    }
+  }
+  if (values.apply_destination_url !== undefined && values.apply_destination_url.trim() !== "") {
+    const check = optionalUrlSchema.safeParse(values.apply_destination_url);
+    if (!check.success) return { error: check.error.issues[0]?.message || "Invalid URL" };
+    unitPatch.destination_url = check.data || null;
+  }
+  if (values.apply_customer_id !== undefined && values.apply_customer_id !== "__skip__") {
+    unitPatch.customer_id = values.apply_customer_id || null;
+  }
+
+  if (Object.keys(unitPatch).length > 0) {
+    const { error: uErr } = await supabase
+      .from("products")
+      .update(unitPatch)
+      .eq("batch_id", batchId);
+    if (uErr) return { error: uErr.message };
+  }
+
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function applyQrConfigToBatchAction(batchId: string, config: QrConfig) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const { error, count } = await supabase
+    .from("products")
+    .update({ qr_config: config }, { count: "exact" })
+    .eq("batch_id", batchId);
+  if (error) return { error: error.message };
+  revalidateAll();
+  return { ok: true, count: count ?? 0 };
+}
+
+export async function createBatchAction(input: unknown) {
+  await requireAdmin();
+  const parsed = createBatchSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || "Invalid batch details." };
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const payload = parsed.data;
+
+  const { data, error } = await supabase.rpc("generate_product_batch", {
+    p_batch_name: payload.batch_name,
+    p_product_type: payload.product_type,
+    p_quantity: payload.quantity,
+    p_name_prefix: payload.name_prefix || null,
+    p_unit_cost: payload.unit_cost,
+    p_selling_price: payload.selling_price,
+    p_notes: payload.notes || null,
+    p_destination_url: payload.destination_url || null,
+  });
+
+  if (error) return { error: error.message };
+
+  const result = Array.isArray(data) ? data[0] : data;
+  revalidateAll();
+  return { data: result as { batch_id: string; created_count: number } };
+}
+
+export async function deleteBatchAction(batchId: string, deleteProducts = false) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  if (deleteProducts) {
+    await supabase.from("products").delete().eq("batch_id", batchId);
+  }
+  const { error } = await supabase.from("batches").delete().eq("id", batchId);
+  if (error) return { error: error.message };
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function upsertCustomerAction(input: unknown, customerId?: string) {
+  await requireAdmin();
+  const parsed = customerSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || "Invalid customer details." };
+  }
+  const supabase = createSupabaseAdminClient();
+  const payload = {
+    name: parsed.data.name,
+    business_name: parsed.data.business_name || null,
+    phone: parsed.data.phone || null,
+    email: parsed.data.email || null,
+    city: parsed.data.city || null,
+    notes: parsed.data.notes || null,
+  };
+
+  if (customerId) {
+    const { data, error } = await supabase
+      .from("customers")
+      .update(payload)
+      .eq("id", customerId)
+      .select()
+      .single();
+    if (error) return { error: error.message };
+    revalidateAll();
+    return { data };
+  } else {
+    const { data, error } = await supabase
+      .from("customers")
+      .insert(payload)
+      .select()
+      .single();
+    if (error) return { error: error.message };
+    revalidateAll();
+    return { data };
+  }
+}
+
+export async function deleteCustomerAction(customerId: string) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase.from("customers").delete().eq("id", customerId);
+  if (error) return { error: error.message };
+  revalidateAll();
+  return { ok: true };
+}
+
+export async function saveQrPresetAction(name: string, config: QrConfig) {
+  await requireAdmin();
+  const cleanName = name.trim();
+  if (!cleanName) return { error: "Preset name is required." };
+  const supabase = createSupabaseAdminClient();
+  const { data, error } = await supabase
+    .from("qr_presets")
+    .insert({ name: cleanName, config })
+    .select()
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath("/settings");
+  return { data };
+}
+
+export async function deleteQrPresetAction(presetId: string) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase.from("qr_presets").delete().eq("id", presetId);
+  if (error) return { error: error.message };
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function savePrintTemplateAction(values: {
+  id?: string;
+  name: string;
+  image_path: string;
+  width_value: number;
+  height_value: number;
+  unit: "in" | "mm" | "cm";
+  dpi: number;
+  qr_box: PrintQrBox;
+  label_config: PrintLabelConfig;
+}) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const payload = {
+    name: values.name.trim(),
+    image_path: values.image_path,
+    width_value: values.width_value,
+    height_value: values.height_value,
+    unit: values.unit,
+    dpi: values.dpi,
+    qr_box: values.qr_box,
+    label_config: values.label_config,
+  };
+
+  if (values.id) {
+    const { data, error } = await supabase
+      .from("print_templates")
+      .update(payload)
+      .eq("id", values.id)
+      .select()
+      .single();
+    if (error) return { error: error.message };
+    revalidatePath("/print-studio");
+    return { data };
+  }
+
+  const { data, error } = await supabase
+    .from("print_templates")
+    .insert(payload)
+    .select()
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath("/print-studio");
+  return { data };
+}
+
+export async function deletePrintTemplateAction(id: string) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase.from("print_templates").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/print-studio");
+  return { ok: true };
+}
+
+export async function updateWorkspaceSettingsAction(values: {
+  brand_name: string;
+  product_prefix: string;
+  currency_code: string;
+  currency_symbol: string;
+  default_qr_config?: QrConfig;
+  default_prices?: Record<ProductType, { selling: number; cost: number }>;
+}) {
+  await requireAdmin();
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase
+    .from("workspace_settings")
+    .upsert({
+      id: 1,
+      brand_name: values.brand_name.trim() || "TapSync",
+      product_prefix: (values.product_prefix.trim() || "TS").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
+      currency_code: values.currency_code.trim().toUpperCase() || "INR",
+      currency_symbol: values.currency_symbol.trim() || "₹",
+      ...(values.default_qr_config ? { default_qr_config: values.default_qr_config } : {}),
+      ...(values.default_prices ? { default_prices: values.default_prices } : {}),
+    });
+
+  if (error) return { error: error.message };
+  revalidateAll();
+  return { ok: true };
+}
