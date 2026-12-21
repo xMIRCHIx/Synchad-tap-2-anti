@@ -48,7 +48,7 @@ import {
   updateLocalEnvConfigAction,
   updateWorkspaceSettingsAction,
 } from "@/lib/actions";
-import { DEFAULT_QR_CONFIG, PRODUCT_TYPES } from "@/lib/constants";
+import { BUILT_IN_QR_DESIGNS, DEFAULT_QR_CONFIG, PRODUCT_TYPES } from "@/lib/constants";
 import { buildQrStylingOptions } from "@/lib/qr-export";
 import type {
   AdminUser,
@@ -589,6 +589,36 @@ export function SettingsClient({
                 value={defaultQr.cornersDotColor}
                 onChange={(v) => setDefaultQr((d) => ({ ...d, cornersDotColor: v }))}
               />
+            </div>
+
+            {/* Built-in Quick Designs */}
+            <div className="border-t border-border pt-4">
+              <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                Quick Designs ({BUILT_IN_QR_DESIGNS.length})
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {BUILT_IN_QR_DESIGNS.map((design) => (
+                  <button
+                    key={design.id}
+                    type="button"
+                    onClick={() => {
+                      setDefaultQr({ ...design.config });
+                      toast.info(`Loaded "${design.name}" — click Save All Settings`);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-muted/40 px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:border-accent active:scale-95"
+                  >
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-black/15"
+                      style={{
+                        background: design.config.useGradient
+                          ? `linear-gradient(135deg, ${design.config.gradientColor1}, ${design.config.gradientColor2})`
+                          : design.config.dotsColor,
+                      }}
+                    />
+                    {design.name}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Saved Presets Manager */}

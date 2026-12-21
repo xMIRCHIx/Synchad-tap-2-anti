@@ -21,7 +21,7 @@ import {
   Select,
   Switch,
 } from "@/components/ui/primitives";
-import { DEFAULT_QR_CONFIG } from "@/lib/constants";
+import { BUILT_IN_QR_DESIGNS, DEFAULT_QR_CONFIG } from "@/lib/constants";
 import {
   applyQrConfigToBatchAction,
   saveQrPresetAction,
@@ -349,16 +349,89 @@ export function QrStudio({
 
       {/* Customization Controls */}
       <Card className="p-6 lg:col-span-7 space-y-6">
-        {/* Presets */}
+        {/* Ready-made QR Design Gallery */}
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <Label className="mb-0">Ready-made QR Designs ({BUILT_IN_QR_DESIGNS.length})</Label>
+            <span className="text-[11px] text-muted">Click any style — keeps your uploaded logo</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {BUILT_IN_QR_DESIGNS.map((design) => {
+              const fg = design.config.useGradient
+                ? `linear-gradient(135deg, ${design.config.gradientColor1}, ${design.config.gradientColor2})`
+                : design.config.dotsColor;
+              const isDarkBg =
+                design.config.backgroundColor.toLowerCase() === "#0b0d10" ||
+                design.config.backgroundColor.toLowerCase() === "#0f172a";
+              return (
+                <button
+                  key={design.id}
+                  type="button"
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...design.config,
+                      logoUrl: prev.logoUrl,
+                    }))
+                  }
+                  className="group flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-surface p-2 text-left transition-all hover:border-accent hover:shadow-sm active:scale-[0.97]"
+                >
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                      isDarkBg ? "border-white/15" : "border-black/10"
+                    }`}
+                    style={{ backgroundColor: design.config.backgroundColor }}
+                  >
+                    <div
+                      className={`h-5 w-5 grid grid-cols-2 gap-0.5 p-0.5 ${
+                        design.config.dotsType === "dots" ? "rounded-full" : "rounded-[3px]"
+                      }`}
+                    >
+                      <span
+                        className={design.config.cornersSquareType === "dot" ? "rounded-full" : "rounded-[1px]"}
+                        style={{ backgroundColor: design.config.cornersSquareColor }}
+                      />
+                      <span
+                        className={design.config.dotsType === "dots" ? "rounded-full" : "rounded-[1px]"}
+                        style={{ background: fg }}
+                      />
+                      <span
+                        className={design.config.dotsType === "dots" ? "rounded-full" : "rounded-[1px]"}
+                        style={{ background: fg }}
+                      />
+                      <span
+                        className="rounded-full"
+                        style={{ backgroundColor: design.config.cornersDotColor }}
+                      />
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-[11px] font-semibold text-foreground group-hover:text-accent">
+                      {design.name}
+                    </div>
+                    <div className="truncate text-[10px] text-muted">{design.tag}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Custom Saved Presets */}
         {presets.length > 0 && (
           <div>
-            <Label>Quick style presets</Label>
+            <Label>Your saved presets</Label>
             <div className="flex flex-wrap gap-2">
               {presets.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
-                  onClick={() => setConfig({ ...DEFAULT_QR_CONFIG, ...preset.config })}
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...DEFAULT_QR_CONFIG,
+                      ...preset.config,
+                      logoUrl: preset.config.logoUrl ?? prev.logoUrl,
+                    }))
+                  }
                   className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-muted/50 px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-accent"
                 >
                   <span
