@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { invalidateWorkspaceSettingsCache, requireAdmin } from "@/lib/supabase/auth";
+import { invalidateRedirectCache } from "@/lib/redirect-handler";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   createBatchSchema,
@@ -53,6 +54,7 @@ async function getNextProductCode(adminClient: ReturnType<typeof createSupabaseA
 }
 
 function revalidateProductViews(productId?: string) {
+  invalidateRedirectCache();
   revalidatePath("/");
   revalidatePath("/products");
   revalidatePath("/batches");
@@ -61,6 +63,7 @@ function revalidateProductViews(productId?: string) {
 }
 
 function revalidateAll() {
+  invalidateRedirectCache();
   revalidatePath("/");
   revalidatePath("/products");
   revalidatePath("/batches");
