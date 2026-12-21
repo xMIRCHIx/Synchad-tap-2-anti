@@ -58,12 +58,12 @@ export function RouteWarmer() {
         warmedRef.current.delete(route);
       }
 
-      // Gentle 260ms stagger avoids competing with user taps or saturating mobile bandwidth
-      timer = window.setTimeout(() => warmNext(index + 1), 260);
+      // Gentle 350ms stagger avoids competing with user taps or saturating mobile bandwidth
+      timer = window.setTimeout(() => warmNext(index + 1), 350);
     };
 
-    // Wait briefly so initial screen finishes painting smoothly first
-    const startTimer = window.setTimeout(() => warmNext(0), 250);
+    // Wait so initial landing screen finishes painting & responding smoothly first
+    const startTimer = window.setTimeout(() => warmNext(0), 800);
 
     return () => {
       cancelled = true;

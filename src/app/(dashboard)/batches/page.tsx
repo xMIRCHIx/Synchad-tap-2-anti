@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 
 export default async function BatchesPage() {
   const supabase = createSupabaseAdminClient();
-  const settings = await getWorkspaceSettings();
 
-  const [batchesRes, productsRes, customersRes] = await Promise.all([
+  const [settings, batchesRes, productsRes, customersRes] = await Promise.all([
+    getWorkspaceSettings(),
     supabase.from("batches").select("*").order("created_at", { ascending: false }),
     supabase
       .from("products")

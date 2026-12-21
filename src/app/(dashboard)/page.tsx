@@ -33,9 +33,9 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardOverviewPage() {
   const supabase = createSupabaseAdminClient();
-  const settings = await getWorkspaceSettings();
 
-  const [productsRes, seriesRes, eventsRes] = await Promise.all([
+  const [settings, productsRes, seriesRes, eventsRes] = await Promise.all([
+    getWorkspaceSettings(),
     supabase
       .from("products")
       .select("*, customers(id, name, business_name)")

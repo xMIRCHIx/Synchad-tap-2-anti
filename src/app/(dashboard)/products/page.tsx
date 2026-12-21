@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 
 export default async function ProductsPage() {
   const supabase = createSupabaseAdminClient();
-  const settings = await getWorkspaceSettings();
 
-  const [productsRes, customersRes, batchesRes] = await Promise.all([
+  const [settings, productsRes, customersRes, batchesRes] = await Promise.all([
+    getWorkspaceSettings(),
     supabase
       .from("products")
       .select("*, customers(id, name, business_name, phone, email), batches(id, name)")

@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
+import { useSearchParams } from "next/navigation";
 import {
   Nfc,
   Lock,
@@ -14,13 +13,12 @@ import {
   RefreshCw,
   Eye,
   EyeOff,
+  Loader2,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { Button, Input, Label } from "@/components/ui/primitives";
 import { toast } from "sonner";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/";
   const errorParam = searchParams.get("error");
@@ -28,10 +26,12 @@ function LoginForm() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
-  const [loading, setLoading] = React.useState(false);
+  const [authStage, setAuthStage] = React.useState<"idle" | "signing-in" | "redirecting">("idle");
+
+  const loading = authStage !== "idle";
 
   const targetPath = React.useMemo(
-    () => (nextPath.startsWith("/") ? nextPath : "/"),
+    () => (nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/"),
     [nextPath]
   );
 
@@ -40,21 +40,24 @@ function LoginForm() {
       toast.error("Your account is not in the admin allowlist yet.");
       return;
     }
-    // Prefetch dashboard route for instant post-login transition
-    router.prefetch(targetPath);
 
-    // If this device already has a valid session, skip login immediately
-    const supabase = createSupabaseBrowserClient();
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        router.replace(targetPath);
-      }
-    });
-  }, [errorParam, router, targetPath]);
+    // Only check existing session when a Supabase auth cookie is actually present
+    // (avoids wasting an auth lookup or caching a 307 redirect on logged-out visits)
+    if (typeof document !== "undefined" && document.cookie.includes("sb-")) {
+      const supabase = createSupabaseBrowserClient();
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) {
+          setAuthStage("redirecting");
+          window.location.replace(targetPath);
+        }
+      });
+    }
+  }, [errorParam, targetPath]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
+    if (loading) return;
+    setAuthStage("signing-in");
     try {
       const supabase = createSupabaseBrowserClient();
       const { error } = await supabase.auth.signInWithPassword({
@@ -64,15 +67,17 @@ function LoginForm() {
 
       if (error) {
         toast.error(error.message);
-        setLoading(false);
+        setAuthStage("idle");
         return;
       }
 
-      toast.success("Welcome back");
-      router.replace(targetPath);
+      // Immediately hand off with a hard navigation so the fresh session cookie is sent
+      // directly with zero stale router-cache redirect loops
+      setAuthStage("redirecting");
+      window.location.replace(targetPath);
     } catch {
       toast.error("Unable to sign in. Please try again.");
-      setLoading(false);
+      setAuthStage("idle");
     }
   }
 
@@ -94,12 +99,7 @@ function LoginForm() {
           </div>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto my-12 w-full max-w-[390px]"
-        >
+        <div className="mx-auto my-12 w-full max-w-[390px] animate-login-enter">
           <h1 className="text-3xl font-semibold tracking-tight text-foreground">
             Welcome back
           </h1>
@@ -112,10 +112,15 @@ function LoginForm() {
             className="mt-8 rounded-2xl border border-border bg-surface p-6 card-elevated space-y-4"
           >
             <div>
-              <Label htmlFor="email">Admin email</Label>
+              <label
+                htmlFor="email"
+                className="mb-1.5 block text-xs font-medium text-foreground/85"
+              >
+                Admin email
+              </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
-                <Input
+                <input
                   id="email"
                   name="email"
                   type="email"
@@ -125,16 +130,21 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@business.com"
-                  className="pl-9 h-11"
+                  className="flex h-11 w-full rounded-lg border border-border bg-surface pr-3 pl-9 text-sm text-foreground placeholder:text-muted/70 transition-colors duration-100 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </div>
             </div>
 
             <div>
-              <Label htmlFor="password">Password</Label>
+              <label
+                htmlFor="password"
+                className="mb-1.5 block text-xs font-medium text-foreground/85"
+              >
+                Password
+              </label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
-                <Input
+                <input
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
@@ -143,7 +153,7 @@ function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="pl-9 pr-11 h-11"
+                  className="flex h-11 w-full rounded-lg border border-border bg-surface pr-11 pl-9 text-sm text-foreground placeholder:text-muted/70 transition-colors duration-100 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50"
                 />
                 <button
                   type="button"
@@ -161,18 +171,27 @@ function LoginForm() {
               </div>
             </div>
 
-            <Button
+            <button
               type="submit"
-              variant="primary"
-              size="lg"
-              loading={loading}
-              className="mt-2 w-full group"
+              disabled={loading}
+              className="mt-2 inline-flex h-10.5 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-transparent bg-accent px-5 text-sm font-medium text-accent-ink shadow-[0_1px_2px_rgba(15,118,110,0.28),inset_0_1px_0_rgba(255,255,255,0.18)] transition-colors duration-100 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-60 active:scale-[0.98] group"
             >
-              Sign in to Studio
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </Button>
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>
+                    {authStage === "redirecting" ? "Opening Studio…" : "Signing in…"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>Sign in to Studio</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </>
+              )}
+            </button>
           </form>
-        </motion.div>
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5">
@@ -183,8 +202,14 @@ function LoginForm() {
         </div>
       </div>
 
-      {/* Right: Architectural Hardware Showcase */}
-      <div className="relative hidden overflow-hidden bg-[#090c10] lg:col-span-6 lg:flex lg:flex-col lg:items-center lg:justify-center lg:p-12">
+      {/* Right: Architectural Hardware Showcase (pure CSS gradients, zero blur GPU lag) */}
+      <div
+        className="relative hidden overflow-hidden bg-[#090c10] lg:col-span-6 lg:flex lg:flex-col lg:items-center lg:justify-center lg:p-12"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 92% 8%, rgba(20, 184, 166, 0.22), transparent 42%), radial-gradient(circle at 8% 92%, rgba(59, 130, 246, 0.18), transparent 42%)",
+        }}
+      >
         {/* Subtle technical grid */}
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.14]"
@@ -194,28 +219,13 @@ function LoginForm() {
             backgroundSize: "40px 40px",
           }}
         />
-        {/* Crisp radial teal wash */}
-        <div
-          className="pointer-events-none absolute -top-24 -right-24 h-[440px] w-[440px] rounded-full opacity-25 blur-3xl"
-          style={{ background: "radial-gradient(circle, #14b8a6 0%, transparent 70%)" }}
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 -left-24 h-[380px] w-[380px] rounded-full opacity-20 blur-3xl"
-          style={{ background: "radial-gradient(circle, #3b82f6 0%, transparent 70%)" }}
-        />
 
-        {/* Interactive virtual NFC + QR Acrylic Stand */}
-        <motion.div
-          initial={{ opacity: 0, y: 20, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 w-full max-w-[390px]"
-        >
-          <div className="relative rounded-[28px] border border-white/12 bg-gradient-to-b from-white/[0.08] to-white/[0.02] p-8 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl">
-            {/* Radar pulse rings */}
+        {/* Virtual NFC + QR Acrylic Stand */}
+        <div className="relative z-10 w-full max-w-[390px] animate-login-enter">
+          <div className="relative rounded-[28px] border border-white/12 bg-[#11161d]/95 p-8 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.85)]">
             <div className="flex items-center justify-between">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 Live Smart Tag
               </div>
               <span className="font-mono text-[11px] text-slate-400">TS-0042</span>
@@ -274,7 +284,7 @@ function LoginForm() {
               300 DPI Print
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

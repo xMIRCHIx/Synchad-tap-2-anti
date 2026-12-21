@@ -57,6 +57,8 @@ export const metadata: Metadata = {
 // Runs before paint so saved accent color applies immediately with zero flash
 const ACCENT_INIT_SCRIPT = `(function(){try{var a=localStorage.getItem('tapsync-accent');if(a&&a!=='teal'){document.documentElement.setAttribute('data-accent',a);}}catch(e){}})();`;
 
+const SUPABASE_ORIGIN = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -69,6 +71,12 @@ export default function RootLayout({
       className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
       <head>
+        {SUPABASE_ORIGIN ? (
+          <>
+            <link rel="preconnect" href={SUPABASE_ORIGIN} crossOrigin="anonymous" />
+            <link rel="dns-prefetch" href={SUPABASE_ORIGIN} />
+          </>
+        ) : null}
         <script dangerouslySetInnerHTML={{ __html: ACCENT_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">

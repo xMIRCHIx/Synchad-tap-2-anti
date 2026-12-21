@@ -21,37 +21,43 @@ export default async function ProductDetailPage({
 }) {
   const { id } = await params;
   const supabase = createSupabaseAdminClient();
-  const settings = await getWorkspaceSettings();
 
-  const { data: product, error } = await supabase
-    .from("products")
-    .select("*, customers(id, name, business_name, phone, email), batches(id, name)")
-    .eq("id", id)
-    .maybeSingle();
+  const [
+    settings,
+    { data: product, error },
+    customersRes,
+    presetsRes,
+    seriesRes,
+    eventsRes,
+    historyRes,
+  ] = await Promise.all([
+    getWorkspaceSettings(),
+    supabase
+      .from("products")
+      .select("*, customers(id, name, business_name, phone, email), batches(id, name)")
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("customers")
+      .select("id, name, business_name")
+      .order("name", { ascending: true }),
+    supabase.from("qr_presets").select("*").order("created_at", { ascending: true }),
+    supabase.rpc("get_analytics_series", { p_days: 30, p_product_id: id }),
+    supabase
+      .from("scan_events")
+      .select("*")
+      .eq("product_id", id)
+      .order("scanned_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("url_change_logs")
+      .select("*")
+      .eq("product_id", id)
+      .order("changed_at", { ascending: false })
+      .limit(30),
+  ]);
 
   if (error || !product) notFound();
-
-  const [customersRes, presetsRes, seriesRes, eventsRes, historyRes] =
-    await Promise.all([
-      supabase
-        .from("customers")
-        .select("id, name, business_name")
-        .order("name", { ascending: true }),
-      supabase.from("qr_presets").select("*").order("created_at", { ascending: true }),
-      supabase.rpc("get_analytics_series", { p_days: 30, p_product_id: id }),
-      supabase
-        .from("scan_events")
-        .select("*")
-        .eq("product_id", id)
-        .order("scanned_at", { ascending: false })
-        .limit(50),
-      supabase
-        .from("url_change_logs")
-        .select("*")
-        .eq("product_id", id)
-        .order("changed_at", { ascending: false })
-        .limit(30),
-    ]);
 
   return (
     <ProductDetailClient

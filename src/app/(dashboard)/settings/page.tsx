@@ -8,14 +8,14 @@ import type { QrPreset } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const admin = await getAuthenticatedAdmin();
-  if (!admin) redirect("/login");
-
   const supabase = createSupabaseAdminClient();
-  const [settings, presetsRes] = await Promise.all([
+  const [admin, settings, presetsRes] = await Promise.all([
+    getAuthenticatedAdmin(),
     getWorkspaceSettings(),
     supabase.from("qr_presets").select("*").order("created_at", { ascending: true }),
   ]);
+
+  if (!admin) redirect("/login");
 
   return (
     <SettingsClient
