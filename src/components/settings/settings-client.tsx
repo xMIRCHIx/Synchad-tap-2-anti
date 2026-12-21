@@ -22,9 +22,13 @@ import {
   Lock,
   LogOut,
   Sparkles,
+  Eye,
+  EyeOff,
+  Smartphone,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { usePwaInstall } from "@/components/pwa-provider";
 import {
   ACCENT_THEMES,
   applyAccentCssVars,
@@ -75,6 +79,7 @@ export function SettingsClient({
   baseUrl: string;
 }) {
   const router = useRouter();
+  const { canInstall, isInstalled, isIos, promptInstall } = usePwaInstall();
   const [tab, setTab] = React.useState<SettingsTab>("general");
 
   // General state
@@ -118,6 +123,7 @@ export function SettingsClient({
   // Account & Backup state
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showNewPass, setShowNewPass] = React.useState(false);
   const [changingPass, setChangingPass] = React.useState(false);
   const [backingUp, setBackingUp] = React.useState(false);
   const [clearingScope, setClearingScope] = React.useState<
@@ -956,19 +962,30 @@ export function SettingsClient({
             <form onSubmit={handleChangePassword} className="space-y-3">
               <div>
                 <Label>New password (min 8 chars)</Label>
-                <Input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="••••••••"
-                />
+                <div className="relative">
+                  <Input
+                    type={showNewPass ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPass((v) => !v)}
+                    aria-label={showNewPass ? "Hide password" : "Show password"}
+                    className="absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface-muted hover:text-foreground"
+                  >
+                    {showNewPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               <div>
                 <Label>Confirm new password</Label>
                 <Input
-                  type="password"
+                  type={showNewPass ? "text" : "password"}
                   required
                   minLength={8}
                   value={confirmPassword}
@@ -1002,6 +1019,34 @@ export function SettingsClient({
               >
                 <Download className="h-4 w-4" /> Download Full Backup (JSON)
               </Button>
+            </div>
+
+            <div className="rounded-xl border border-accent/25 bg-accent-soft/50 p-4 text-xs space-y-2.5">
+              <div className="flex items-center gap-1.5 font-semibold text-accent">
+                <Smartphone className="h-4 w-4" /> Android / Mobile App Shortcut
+              </div>
+              {isInstalled ? (
+                <p className="text-muted">
+                  Already running as an installed app on this device!
+                </p>
+              ) : canInstall ? (
+                <>
+                  <p className="text-muted">
+                    Install TapSync directly to your phone home screen for fullscreen app experience and instant launch.
+                  </p>
+                  <Button size="sm" variant="primary" onClick={promptInstall}>
+                    <Download className="h-3.5 w-3.5" /> Install TapSync App
+                  </Button>
+                </>
+              ) : isIos ? (
+                <p className="text-muted">
+                  On iPhone/iPad Safari: tap the <strong>Share</strong> icon and choose <strong>Add to Home Screen</strong>.
+                </p>
+              ) : (
+                <p className="text-muted">
+                  On Android Chrome: open browser menu (⋮) and tap <strong>Add to Home screen</strong> or <strong>Install app</strong> to use TapSync fullscreen like a native app.
+                </p>
+              )}
             </div>
 
             <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs text-muted">

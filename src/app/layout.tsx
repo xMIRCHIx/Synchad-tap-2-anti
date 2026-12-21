@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { PwaProvider } from "@/components/pwa-provider";
 import { Toaster } from "sonner";
 import "./globals.css";
 
@@ -16,6 +17,17 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f5f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#090b0f" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     default: "TapSync — NFC & Dynamic QR Studio",
@@ -23,7 +35,27 @@ export const metadata: Metadata = {
   },
   description:
     "Manage physical NFC tags, dynamic QR codes, customer CRM, analytics, and print-ready stand designs.",
+  applicationName: "TapSync",
+  appleWebApp: {
+    capable: true,
+    title: "TapSync",
+    statusBarStyle: "default",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
+
+// Runs before paint so saved accent color applies immediately with zero flash
+const ACCENT_INIT_SCRIPT = `(function(){try{var a=localStorage.getItem('tapsync-accent');if(a&&a!=='teal'){document.documentElement.setAttribute('data-accent',a);}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -36,6 +68,9 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ACCENT_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <ThemeProvider
           attribute="class"
@@ -43,15 +78,17 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
-          <Toaster
-            position="bottom-right"
-            richColors
-            closeButton
-            toastOptions={{
-              className: "font-sans",
-            }}
-          />
+          <PwaProvider>
+            {children}
+            <Toaster
+              position="bottom-right"
+              richColors
+              closeButton
+              toastOptions={{
+                className: "font-sans",
+              }}
+            />
+          </PwaProvider>
         </ThemeProvider>
       </body>
     </html>

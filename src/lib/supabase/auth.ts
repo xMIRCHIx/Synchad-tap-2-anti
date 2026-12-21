@@ -1,26 +1,27 @@
 import "server-only";
+import { cache } from "react";
 import { createSupabaseServerClient } from "./server";
 import { createSupabaseAdminClient } from "./admin";
 import type { AdminUser, WorkspaceSettings } from "@/types/database";
 import { DEFAULT_QR_CONFIG } from "@/lib/constants";
 
-export async function getAuthenticatedAdmin(): Promise<AdminUser | null> {
+// Cached per server request so layout + page share a single auth check
+export const getAuthenticatedAdmin = cache(async (): Promise<AdminUser | null> => {
   const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
 
-  if (!user) return null;
+  if (!userId) return null;
 
   const { data: admin } = await supabase
     .from("admin_users")
     .select("*")
-    .eq("id", user.id)
+    .eq("id", userId)
     .maybeSingle();
 
   if (!admin) return null;
   return admin as AdminUser;
-}
+});
 
 export async function requireAdmin(): Promise<AdminUser> {
   const admin = await getAuthenticatedAdmin();
@@ -30,7 +31,8 @@ export async function requireAdmin(): Promise<AdminUser> {
   return admin;
 }
 
-export async function getWorkspaceSettings(): Promise<WorkspaceSettings> {
+// Cached per server request so layout + page share workspace settings
+export const getWorkspaceSettings = cache(async (): Promise<WorkspaceSettings> => {
   try {
     const adminClient = createSupabaseAdminClient();
     const { data } = await adminClient
@@ -67,4 +69,4 @@ export async function getWorkspaceSettings(): Promise<WorkspaceSettings> {
     },
     updated_at: new Date().toISOString(),
   };
-}
+});

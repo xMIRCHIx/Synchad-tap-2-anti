@@ -9,12 +9,15 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const admin = await getAuthenticatedAdmin();
+  // Fetch admin + workspace settings in parallel to halve layout latency
+  const [admin, settings] = await Promise.all([
+    getAuthenticatedAdmin(),
+    getWorkspaceSettings(),
+  ]);
+
   if (!admin) {
     redirect("/login?error=unauthorized");
   }
-
-  const settings = await getWorkspaceSettings();
 
   return (
     <AppShell admin={admin} settings={settings}>

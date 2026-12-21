@@ -542,8 +542,198 @@ export function ProductsClient({
         </div>
       )}
 
-      {/* Table */}
-      <Card className="overflow-hidden">
+      {/* Mobile Card List (App-like UI on Phones) */}
+      <div className="space-y-2.5 md:hidden">
+        {filtered.length === 0 ? (
+          <Card className="p-10 text-center">
+            <Filter className="mx-auto mb-2 h-6 w-6 text-muted/60" />
+            <p className="text-sm font-medium text-foreground">No matching products</p>
+            <p className="mt-1 text-xs text-muted">
+              Try clearing your filters or create a new smart product.
+            </p>
+          </Card>
+        ) : (
+          filtered.map((p) => {
+            const typeMeta = getProductTypeMeta(p.product_type);
+            const payMeta = PAYMENT_STATUS_META[p.payment_status];
+            const profit = Number(p.selling_price) - Number(p.cost_price);
+            const displayDest = p.use_separate_urls
+              ? "Separate QR & NFC URLs"
+              : p.destination_url || "";
+
+            return (
+              <Card key={p.id} className="p-3.5 space-y-3">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.id)}
+                      onChange={() => toggleOne(p.id)}
+                      aria-label={`Select ${p.product_code}`}
+                      className="mt-1 h-4 w-4 shrink-0 rounded border-border accent-accent"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-xs font-semibold text-foreground/90">
+                          {p.product_code}
+                        </span>
+                        <Badge className={typeMeta.badgeClass}>{typeMeta.shortLabel}</Badge>
+                      </div>
+                      <Link
+                        href={`/products/${p.id}`}
+                        className="mt-0.5 block truncate text-sm font-semibold text-foreground"
+                      >
+                        {p.name}
+                      </Link>
+                      <div className="truncate text-[11px] text-muted">
+                        {p.customers?.business_name || p.customers?.name || "Unassigned stock"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <Switch
+                    checked={p.status === "active"}
+                    disabled={busyId === p.id}
+                    onCheckedChange={() => handleToggleStatus(p)}
+                    label={`Toggle ${p.product_code} active`}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(p)}
+                  className="block w-full cursor-pointer truncate rounded-lg bg-surface-muted/60 px-2.5 py-1.5 text-left font-mono text-[11px] text-muted"
+                >
+                  {displayDest || "Unassigned · tap to set URL"}
+                </button>
+
+                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                  <div className="flex items-center gap-3">
+                    <div>
+                      <span className="text-[10px] uppercase text-muted block">QR / NFC</span>
+                      <span className="font-semibold">
+                        <span className="text-qr">{p.qr_scan_count}</span>
+                        <span className="mx-1 text-muted/60">/</span>
+                        <span className="text-nfc">{p.nfc_tap_count}</span>
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase text-muted block">Price</span>
+                      <span className="font-semibold text-foreground">
+                        {formatCurrency(p.selling_price, settings.currency_symbol, settings.currency_code)}
+                      </span>
+                      <span
+                        className={`ml-1 text-[10px] ${
+                          profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500"
+                        }`}
+                      >
+                        +{formatCurrency(profit, settings.currency_symbol, settings.currency_code)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <select
+                    aria-label={`Payment status for ${p.product_code}`}
+                    disabled={busyId === p.id}
+                    value={p.payment_status}
+                    onChange={(e) => handleInlinePayment(p, e.target.value as PaymentStatus)}
+                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium focus:outline-none ${payMeta.badgeClass}`}
+                  >
+                    <option value="unpaid" className="bg-surface text-foreground">Unpaid</option>
+                    <option value="partial" className="bg-surface text-foreground">Partial</option>
+                    <option value="paid" className="bg-surface text-foreground">Paid</option>
+                    <option value="refunded" className="bg-surface text-foreground">Refunded</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busyId === p.id}
+                      onClick={() => handleInlineToggle(p, "nfc_written", "NFC Written")}
+                      className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border active:scale-90 ${
+                        p.nfc_written
+                          ? "border-blue-500/35 bg-blue-500/12 text-blue-600 dark:text-blue-400"
+                          : "border-border bg-surface-muted/40 text-muted/50"
+                      }`}
+                    >
+                      <Nfc className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === p.id}
+                      onClick={() => handleInlineToggle(p, "qr_printed", "QR Printed")}
+                      className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border active:scale-90 ${
+                        p.qr_printed
+                          ? "border-teal-500/35 bg-teal-500/12 text-teal-600 dark:text-teal-400"
+                          : "border-border bg-surface-muted/40 text-muted/50"
+                      }`}
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === p.id}
+                      onClick={() => handleInlineToggle(p, "delivered", "Delivered")}
+                      className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border active:scale-90 ${
+                        p.delivered
+                          ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                          : "border-border bg-surface-muted/40 text-muted/50"
+                      }`}
+                    >
+                      <PackageCheck className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setQrPreviewTarget(p)}
+                      aria-label="QR preview"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted active:bg-qr-soft active:text-qr"
+                    >
+                      <QrCode className="h-4 w-4" />
+                    </button>
+                    <CopyIconButton
+                      value={buildNfcLink(p.nfc_short_code, baseUrl)}
+                      label="NFC link"
+                      className="h-8 w-8"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEditTarget(p)}
+                      aria-label="Edit product"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted active:bg-surface-muted"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <Link
+                      href={`/products/${p.id}`}
+                      aria-label="Open studio"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-muted active:bg-accent-soft active:text-accent"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={busyId === p.id}
+                      onClick={() => handleDeleteSingle(p)}
+                      aria-label={`Delete ${p.product_code}`}
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted active:bg-rose-500/10 active:text-rose-500"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </Card>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <Card className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-surface-muted/55 text-[11px] font-semibold uppercase tracking-wider text-muted">

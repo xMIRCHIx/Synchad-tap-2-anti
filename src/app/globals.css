@@ -63,8 +63,75 @@
   --shadow-card-hover: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 12px 28px -12px rgba(0, 0, 0, 0.65);
 }
 
+/* Pure CSS accent palettes — instant 0ms light/dark switching without JS MutationObserver */
+:root[data-accent="blue"] {
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --accent-ink: #ffffff;
+}
+.dark[data-accent="blue"] {
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --accent-ink: #0f172a;
+}
+
+:root[data-accent="emerald"] {
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-soft: #ecfdf5;
+  --accent-ink: #ffffff;
+}
+.dark[data-accent="emerald"] {
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-ink: #022c22;
+}
+
+:root[data-accent="amber"] {
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-soft: #fffbeb;
+  --accent-ink: #ffffff;
+}
+.dark[data-accent="amber"] {
+  --accent: #fbbf24;
+  --accent-hover: #fcd34d;
+  --accent-soft: rgba(251, 191, 36, 0.14);
+  --accent-ink: #1f1300;
+}
+
+:root[data-accent="rose"] {
+  --accent: #e11d48;
+  --accent-hover: #be123c;
+  --accent-soft: #fff1f2;
+  --accent-ink: #ffffff;
+}
+.dark[data-accent="rose"] {
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-soft: rgba(251, 113, 133, 0.14);
+  --accent-ink: #2b050f;
+}
+
+:root[data-accent="slate"] {
+  --accent: #0f172a;
+  --accent-hover: #1e293b;
+  --accent-soft: #f1f5f9;
+  --accent-ink: #ffffff;
+}
+.dark[data-accent="slate"] {
+  --accent: #e2e8f0;
+  --accent-hover: #f8fafc;
+  --accent-soft: rgba(226, 232, 240, 0.14);
+  --accent-ink: #0f172a;
+}
+
 * {
   border-color: var(--border);
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -74,6 +141,22 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: contain;
+}
+
+/* Native-like touch response for buttons & links on mobile */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-pt {
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 /* Architectural subtle dot canvas */

@@ -12,6 +12,8 @@ import {
   Zap,
   ShieldCheck,
   RefreshCw,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Button, Input, Label } from "@/components/ui/primitives";
@@ -25,13 +27,30 @@ function LoginForm() {
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
+
+  const targetPath = React.useMemo(
+    () => (nextPath.startsWith("/") ? nextPath : "/"),
+    [nextPath]
+  );
 
   React.useEffect(() => {
     if (errorParam === "unauthorized") {
       toast.error("Your account is not in the admin allowlist yet.");
+      return;
     }
-  }, [errorParam]);
+    // Prefetch dashboard route for instant post-login transition
+    router.prefetch(targetPath);
+
+    // If this device already has a valid session, skip login immediately
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        router.replace(targetPath);
+      }
+    });
+  }, [errorParam, router, targetPath]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,15 +64,14 @@ function LoginForm() {
 
       if (error) {
         toast.error(error.message);
+        setLoading(false);
         return;
       }
 
       toast.success("Welcome back");
-      router.push(nextPath.startsWith("/") ? nextPath : "/");
-      router.refresh();
+      router.replace(targetPath);
     } catch {
       toast.error("Unable to sign in. Please try again.");
-    } finally {
       setLoading(false);
     }
   }
@@ -99,13 +117,15 @@ function LoginForm() {
                 <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 <Input
                   id="email"
+                  name="email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="username"
+                  inputMode="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@business.com"
-                  className="pl-9 h-10"
+                  className="pl-9 h-11"
                 />
               </div>
             </div>
@@ -116,14 +136,28 @@ function LoginForm() {
                 <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 <Input
                   id="password"
-                  type="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="pl-9 h-10"
+                  className="pl-9 pr-11 h-11"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  title={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground active:scale-95"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
             </div>
 

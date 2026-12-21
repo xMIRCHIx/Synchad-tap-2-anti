@@ -23,9 +23,12 @@ import {
   PanelLeftOpen,
   Search,
   Plus,
+  Download,
+  MoreHorizontal,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { CommandPalette } from "@/components/command-palette";
+import { SessionKeepAlive, usePwaInstall } from "@/components/pwa-provider";
 import { cn } from "@/lib/utils";
 import type { AdminUser, WorkspaceSettings } from "@/types/database";
 import { toast } from "sonner";
@@ -40,6 +43,13 @@ const NAV_ITEMS = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
+const MOBILE_TABS = [
+  { href: "/", label: "Home", icon: LayoutDashboard },
+  { href: "/products", label: "Products", icon: QrCode },
+  { href: "/batches", label: "Batches", icon: Layers },
+  { href: "/customers", label: "Clients", icon: Users },
+];
+
 export function AppShell({
   admin,
   settings,
@@ -51,11 +61,15 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  const { canInstall, promptInstall } = usePwaInstall();
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [cmdOpen, setCmdOpen] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
+
+  const isDark = mounted && resolvedTheme === "dark";
+  const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
 
   React.useEffect(() => {
     setMounted(true);
@@ -184,6 +198,16 @@ export function AppShell({
 
       {/* Footer user + theme controls */}
       <div className="border-t border-border p-3 space-y-2">
+        {canInstall && (!collapsed || isMobile) && (
+          <button
+            type="button"
+            onClick={promptInstall}
+            className="flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-3 text-xs font-semibold text-accent transition hover:opacity-90 active:scale-[0.98]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Install Android App
+          </button>
+        )}
         <div
           className={cn(
             "flex items-center gap-2",
@@ -192,15 +216,15 @@ export function AppShell({
         >
           <button
             type="button"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={toggleTheme}
             title="Toggle theme"
             className={cn(
-              "flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-muted/60 px-2.5 text-xs font-medium text-muted transition-all hover:border-border-strong hover:text-foreground active:scale-95",
+              "flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-muted/60 px-2.5 text-xs font-medium text-muted hover:border-border-strong hover:text-foreground active:scale-95",
               collapsed && !isMobile ? "w-8 justify-center px-0" : "flex-1"
             )}
           >
             {mounted ? (
-              theme === "dark" ? (
+              isDark ? (
                 <Sun className="h-3.5 w-3.5 shrink-0" />
               ) : (
                 <Moon className="h-3.5 w-3.5 shrink-0" />
@@ -209,7 +233,7 @@ export function AppShell({
               <Sun className="h-3.5 w-3.5 shrink-0 opacity-50" />
             )}
             {(!collapsed || isMobile) && (
-              <span>{mounted ? (theme === "dark" ? "Light" : "Dark") : "Theme"}</span>
+              <span>{mounted ? (isDark ? "Light" : "Dark") : "Theme"}</span>
             )}
           </button>
 
@@ -261,10 +285,11 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-background bg-canvas-dots">
+      <SessionKeepAlive />
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 border-r border-border bg-surface/95 backdrop-blur-md transition-[width] duration-200 ease-out lg:block",
+          "sticky top-0 hidden h-screen shrink-0 border-r border-border bg-surface lg:block transition-[width] duration-150 ease-out",
           collapsed ? "w-[68px]" : "w-[244px]"
         )}
       >
@@ -279,16 +304,16 @@ export function AppShell({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+              transition={{ duration: 0.14 }}
+              className="fixed inset-0 bg-black/55"
               onClick={() => setMobileOpen(false)}
             />
             <motion.aside
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{ type: "spring", damping: 30, stiffness: 340 }}
-              className="relative z-10 h-full w-[264px] border-r border-border bg-surface shadow-2xl"
+              transition={{ type: "spring", damping: 32, stiffness: 380 }}
+              className="relative z-10 h-full w-[264px] border-r border-border bg-surface shadow-2xl safe-pt safe-pb"
             >
               {navContent(true)}
             </motion.aside>
@@ -299,7 +324,7 @@ export function AppShell({
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sleek Unified Topbar */}
-        <header className="sticky top-0 z-30 flex h-15 items-center justify-between gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-14 sm:h-15 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:bg-surface/90 lg:px-8 lg:backdrop-blur-sm safe-pt">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -363,12 +388,26 @@ export function AppShell({
               New
             </Link>
 
+            {canInstall && (
+              <button
+                type="button"
+                onClick={promptInstall}
+                title="Install TapSync app"
+                aria-label="Install TapSync app"
+                className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-2.5 text-xs font-semibold text-accent active:scale-95 lg:hidden"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Install</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-muted lg:hidden"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-muted active:scale-95 lg:hidden"
             >
-              {mounted && theme === "dark" ? (
+              {isDark ? (
                 <Sun className="h-4 w-4" />
               ) : (
                 <Moon className="h-4 w-4" />
@@ -377,16 +416,52 @@ export function AppShell({
           </div>
         </header>
 
-        <motion.main
-          key={pathname}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8"
-        >
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-3.5 pt-4 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pb-8">
           {children}
-        </motion.main>
+        </main>
       </div>
+
+      {/* Native-style Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed right-0 bottom-0 left-0 z-40 border-t border-border bg-surface safe-pb lg:hidden"
+      >
+        <div className="grid h-16 grid-cols-5 items-stretch px-1">
+          {MOBILE_TABS.map((item) => {
+            const active = isActive(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={true}
+                className={cn(
+                  "relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium active:scale-95",
+                  active ? "text-accent" : "text-muted"
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="mobile-bottom-active"
+                    transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                    className="absolute top-0 h-0.5 w-8 rounded-full bg-accent"
+                  />
+                )}
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium text-muted active:scale-95"
+          >
+            <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>

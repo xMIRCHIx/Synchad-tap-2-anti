@@ -52,6 +52,14 @@ async function getNextProductCode(adminClient: ReturnType<typeof createSupabaseA
   return fallback;
 }
 
+function revalidateProductViews(productId?: string) {
+  revalidatePath("/");
+  revalidatePath("/products");
+  revalidatePath("/batches");
+  revalidatePath("/customers");
+  if (productId) revalidatePath(`/products/${productId}`);
+}
+
 function revalidateAll() {
   revalidatePath("/");
   revalidatePath("/products");
@@ -276,8 +284,7 @@ export async function toggleProductStatusAction(productId: string, status: Produ
     });
   }
 
-  revalidatePath(`/products/${productId}`);
-  revalidateAll();
+  revalidateProductViews(productId);
   return { ok: true };
 }
 
@@ -312,8 +319,7 @@ export async function updateProductDetailsAction(
   }
   if (error) return { error: error.message };
 
-  revalidatePath(`/products/${productId}`);
-  revalidateAll();
+  revalidateProductViews(productId);
   return { ok: true };
 }
 
