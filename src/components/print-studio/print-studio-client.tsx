@@ -623,7 +623,7 @@ export function PrintStudioClient({
             href="/designs"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-3 text-xs font-semibold text-accent hover:opacity-90"
           >
-            <Sparkles className="h-3.5 w-3.5" /> 18 Ready Designs
+            <Sparkles className="h-3.5 w-3.5" /> 27 Ready Designs
           </Link>
           <Button
             variant="outline"
