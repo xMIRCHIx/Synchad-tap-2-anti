@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "15mb",
     },
+    // Keep visited pages in client Router Cache so Home -> Products -> Home is 0ms instant (invalidated automatically on edits)
+    staleTimes: {
+      dynamic: 120,
+      static: 300,
+    },
   },
   async headers() {
     return [

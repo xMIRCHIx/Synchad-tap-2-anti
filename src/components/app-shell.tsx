@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutDashboard,
   QrCode,
@@ -60,7 +59,6 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const { canInstall, promptInstall } = usePwaInstall();
   const [collapsed, setCollapsed] = React.useState(false);
@@ -76,13 +74,36 @@ export function AppShell({
     setMounted(true);
   }, []);
 
-  // Clear instant progress bar as soon as route changes
+  // Clear instant progress bar as soon as route changes (plus safety fallback timer)
   React.useEffect(() => {
     setNavLoading(false);
+    setMobileOpen(false);
   }, [pathname]);
 
+  React.useEffect(() => {
+    if (!navLoading) return;
+    const timer = window.setTimeout(() => setNavLoading(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [navLoading]);
+
+  // Lock body scroll & support Escape while mobile 3-line drawer is open
+  React.useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
+
   const handleNavClick = (href: string) => {
-    if (href !== pathname) setNavLoading(true);
+    const cleanTarget = href.split("?")[0];
+    if (cleanTarget !== pathname) setNavLoading(true);
     setMobileOpen(false);
   };
 
@@ -110,7 +131,8 @@ export function AppShell({
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
     toast.success("Signed out");
-    router.replace("/login");
+    // Hard replace clears all cached dashboard pages from browser memory
+    window.location.replace("/login");
   }
 
   const initials = (admin.full_name || admin.email || "A")
@@ -131,7 +153,7 @@ export function AppShell({
       >
         <Link
           href="/"
-          onClick={() => setMobileOpen(false)}
+          onClick={() => handleNavClick("/")}
           className="group flex items-center gap-2.5 overflow-hidden"
         >
           <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-foreground text-background shadow-sm transition-transform duration-200 group-hover:scale-105">
@@ -166,17 +188,17 @@ export function AppShell({
           const active = isActive(item.href);
           const Icon = item.icon;
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => handleNavClick(item.href)}
-              title={collapsed && !isMobile ? item.label : undefined}
-              className={cn(
-                "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-100",
-                collapsed && !isMobile && "justify-center px-0",
-                active ? "bg-accent-soft text-accent border border-accent/15" : "text-muted hover:bg-surface-muted/80 hover:text-foreground border border-transparent"
-              )}
-            >
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={() => handleNavClick(item.href)}
+            title={collapsed && !isMobile ? item.label : undefined}
+            className={cn(
+              "group relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-100 active:scale-[0.98]",
+              collapsed && !isMobile && "justify-center px-0",
+              active ? "bg-accent-soft text-accent border border-accent/15" : "text-muted hover:bg-surface-muted/80 hover:text-foreground border border-transparent"
+            )}
+          >
               <Icon
                 className={cn(
                   "h-4.5 w-4.5 shrink-0",
@@ -303,42 +325,44 @@ export function AppShell({
         {navContent(false)}
       </aside>
 
-      {/* Mobile Drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
-              className="fixed inset-0 bg-black/55"
-              onClick={() => setMobileOpen(false)}
-            />
-            <motion.aside
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ type: "spring", damping: 32, stiffness: 380 }}
-              className="relative z-10 h-full w-[264px] border-r border-border bg-surface shadow-2xl safe-pt safe-pb"
-            >
-              {navContent(true)}
-            </motion.aside>
-          </div>
+      {/* Smooth GPU-composited Mobile 3-line Drawer (never blocks clicks when closed) */}
+      <div
+        aria-hidden={!mobileOpen}
+        className={cn(
+          "fixed inset-0 z-50 lg:hidden",
+          mobileOpen ? "pointer-events-auto" : "pointer-events-none"
         )}
-      </AnimatePresence>
+      >
+        <div
+          onClick={() => setMobileOpen(false)}
+          className={cn(
+            "fixed inset-0 bg-black/55 transition-opacity duration-200 ease-out",
+            mobileOpen ? "opacity-100" : "opacity-0"
+          )}
+        />
+        <aside
+          className={cn(
+            "fixed top-0 bottom-0 left-0 z-10 h-full w-[272px] max-w-[82vw] border-r border-border bg-surface shadow-2xl safe-pt safe-pb transform transition-transform duration-200 ease-out will-change-transform",
+            mobileOpen ? "translate-x-0" : "-translate-x-full"
+          )}
+        >
+          {navContent(true)}
+        </aside>
+      </div>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sleek Unified Topbar */}
-        <header className="sticky top-0 z-30 flex h-14 sm:h-15 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-8 safe-pt">
+        {/* Sleek Unified Topbar (safe-pt sits outside bar height so notch never squishes touch targets) */}
+        <header className="sticky top-0 z-30 border-b border-border bg-surface safe-pt">
+          <div className="flex h-14 sm:h-15 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
+              aria-label="Open menu"
               onClick={() => setMobileOpen(true)}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-foreground lg:hidden"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground active:scale-95 active:bg-surface-muted lg:hidden"
             >
-              <Menu className="h-4.5 w-4.5" />
+              <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <span className="hidden text-xs font-medium text-muted sm:inline">
@@ -409,14 +433,15 @@ export function AppShell({
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-muted active:scale-95 lg:hidden"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted active:scale-95 active:bg-surface-muted lg:hidden"
             >
               {isDark ? (
-                <Sun className="h-4 w-4" />
+                <Sun className="h-4.5 w-4.5" />
               ) : (
-                <Moon className="h-4 w-4" />
+                <Moon className="h-4.5 w-4.5" />
               )}
             </button>
+          </div>
           </div>
         </header>
 
