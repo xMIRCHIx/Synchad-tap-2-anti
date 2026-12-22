@@ -40,6 +40,13 @@ import {
   type SheetOrientation,
 } from "@/lib/sheet-print";
 import { DEFAULT_QR_CONFIG } from "@/lib/constants";
+import {
+  ID_TAG_POSITIONS,
+  ID_TAG_STYLES,
+  drawMicroIdTag,
+  type IdTagPosition,
+  type IdTagStyle,
+} from "@/lib/id-tag";
 import { buildQrStylingOptions } from "@/lib/qr-export";
 import { buildQrLink, cn } from "@/lib/utils";
 import type { Batch, QrConfig, WorkspaceSettings } from "@/types/database";
@@ -139,6 +146,8 @@ export function SheetPrintClient({
   // Cut lines & card rendering options
   const [showCutLines, setShowCutLines] = React.useState<boolean>(true);
   const [showCodeTag, setShowCodeTag] = React.useState<boolean>(true);
+  const [idTagStyle, setIdTagStyle] = React.useState<IdTagStyle>("camouflage");
+  const [idTagPosition, setIdTagPosition] = React.useState<IdTagPosition>("edge");
   const [showSheetFooter, setShowSheetFooter] = React.useState<boolean>(false);
   const [qrColorMode, setQrColorMode] = React.useState<"match" | "black">("match");
   const [innerPaddingPct, setInnerPaddingPct] = React.useState<number>(7);
@@ -415,19 +424,17 @@ export function SheetPrintClient({
     }
 
     if (showCodeTag) {
-      const refSide = Math.min(drawW, drawH);
-      const fontSize = Math.max(14, Math.round(refSide * 0.019));
-      ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
-      ctx.fillStyle = design.matchedQrColor;
-      ctx.globalAlpha = 0.65;
-      ctx.textAlign = "right";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(
-        product.product_code,
-        drawX + drawW - Math.round(refSide * 0.024),
-        drawY + drawH - Math.round(refSide * 0.016)
-      );
-      ctx.globalAlpha = 1;
+      drawMicroIdTag({
+        ctx,
+        text: product.product_code,
+        drawX,
+        drawY,
+        drawW,
+        drawH,
+        matchedDarkInk: design.matchedQrColor,
+        style: idTagStyle,
+        position: idTagPosition,
+      });
     }
 
     return canvas;
@@ -1089,9 +1096,41 @@ export function SheetPrintClient({
                 <Switch checked={showCutLines} onCheckedChange={setShowCutLines} label="Cut guide lines" />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-foreground">Subtle Product ID tag (TS-0001)</span>
+                <span className="text-xs text-foreground">Micro ID tag (camouflaged serial)</span>
                 <Switch checked={showCodeTag} onCheckedChange={setShowCodeTag} label="Show product ID tag" />
               </div>
+              {showCodeTag && (
+                <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-border/70 bg-surface-muted/35 p-2.5">
+                  <div>
+                    <Label className="mb-1 text-[10px]">Tag Visibility</Label>
+                    <Select
+                      value={idTagStyle}
+                      onChange={(e) => setIdTagStyle(e.target.value as IdTagStyle)}
+                      className="h-7 text-[11px]"
+                    >
+                      {ID_TAG_STYLES.map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {st.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="mb-1 text-[10px]">Tag Position</Label>
+                    <Select
+                      value={idTagPosition}
+                      onChange={(e) => setIdTagPosition(e.target.value as IdTagPosition)}
+                      className="h-7 text-[11px]"
+                    >
+                      {ID_TAG_POSITIONS.map((pos) => (
+                        <option key={pos.id} value={pos.id}>
+                          {pos.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-xs text-foreground">Sheet footer note in blank margin</span>
                 <Switch checked={showSheetFooter} onCheckedChange={setShowSheetFooter} label="Sheet footer" />
@@ -1484,8 +1523,23 @@ export function SheetPrintClient({
                         )}
                         {showCodeTag && (
                           <span
-                            className="pointer-events-none absolute right-[2.5%] bottom-[1.5%] font-mono text-[8px] font-semibold leading-none sm:text-[9px]"
-                            style={{ color: d.matchedQrColor, opacity: 0.7 }}
+                            className={cn(
+                              "pointer-events-none absolute font-mono text-[4.5px] font-medium leading-none tracking-tight sm:text-[5.5px]",
+                              idTagPosition === "edge"
+                                ? "right-[1.2%] bottom-[4.5%]"
+                                : idTagPosition === "top-right"
+                                  ? "top-[1.6%] right-[2%]"
+                                  : "right-[2%] bottom-[1.1%]"
+                            )}
+                            style={{
+                              writingMode: idTagPosition === "edge" ? "vertical-rl" : undefined,
+                              transform: idTagPosition === "edge" ? "rotate(180deg)" : undefined,
+                              color:
+                                d.id.includes("noir") || d.id === "maroon-arch" || d.id === "insta-neon-lens"
+                                  ? "#f1f5f9"
+                                  : d.matchedQrColor,
+                              opacity: idTagStyle === "faint" ? 0.17 : idTagStyle === "clear" ? 0.52 : 0.28,
+                            }}
                           >
                             {item.product.product_code}
                           </span>

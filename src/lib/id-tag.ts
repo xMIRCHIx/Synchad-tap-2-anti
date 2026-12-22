@@ -1,0 +1,112 @@
+export type IdTagStyle = "camouflage" | "faint" | "clear";
+export type IdTagPosition = "edge" | "top-right" | "bottom-right";
+
+const OPACITY_BY_STYLE: Record<IdTagStyle, number> = {
+  camouflage: 0.28,
+  faint: 0.17,
+  clear: 0.52,
+};
+
+const SIZE_RATIO_BY_STYLE: Record<IdTagStyle, number> = {
+  camouflage: 0.0115, // ~1.15mm on a 4×4 in card — genuine micro serial mark
+  faint: 0.0105,
+  clear: 0.0145,
+};
+
+/**
+ * Samples the actual canvas background behind the tag position and picks a
+ * subtle auto-contrasting ink so the serial camouflages seamlessly into every
+ * design (pastel, white, cream, or matte black) while staying readable up close.
+ */
+function sampleTagColor(
+  ctx: CanvasRenderingContext2D,
+  sampleX: number,
+  sampleY: number,
+  fallbackDarkInk: string
+): string {
+  try {
+    const cx = Math.max(0, Math.min(ctx.canvas.width - 1, Math.round(sampleX)));
+    const cy = Math.max(0, Math.min(ctx.canvas.height - 1, Math.round(sampleY)));
+    const data = ctx.getImageData(cx, cy, 1, 1).data;
+    const lum = 0.299 * data[0] + 0.587 * data[1] + 0.114 * data[2];
+    // Dark backgrounds -> soft light ink; light/pastel backgrounds -> matched dark ink
+    return lum < 128 ? "#f1f5f9" : fallbackDarkInk;
+  } catch {
+    return fallbackDarkInk;
+  }
+}
+
+export function drawMicroIdTag(params: {
+  ctx: CanvasRenderingContext2D;
+  text: string;
+  drawX: number;
+  drawY: number;
+  drawW: number;
+  drawH: number;
+  matchedDarkInk: string;
+  style?: IdTagStyle;
+  position?: IdTagPosition;
+}) {
+  const {
+    ctx,
+    text,
+    drawX,
+    drawY,
+    drawW,
+    drawH,
+    matchedDarkInk,
+    style = "camouflage",
+    position = "edge",
+  } = params;
+
+  const refSide = Math.min(drawW, drawH);
+  const fontSize = Math.max(9, Math.round(refSide * SIZE_RATIO_BY_STYLE[style]));
+  const alpha = OPACITY_BY_STYLE[style];
+
+  ctx.save();
+  ctx.font = `500 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+  ctx.globalAlpha = alpha;
+
+  if (position === "edge") {
+    // Rotated vertically along the outer right edge — never overlaps bottom hearts/text
+    const tx = drawX + drawW - Math.round(refSide * 0.012);
+    const ty = drawY + drawH - Math.round(refSide * 0.045);
+    const color = sampleTagColor(ctx, tx - fontSize, ty - fontSize * 2, matchedDarkInk);
+    ctx.fillStyle = color;
+    ctx.translate(tx, ty);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(text, 0, 0);
+  } else if (position === "top-right") {
+    const tx = drawX + drawW - Math.round(refSide * 0.02);
+    const ty = drawY + Math.round(refSide * 0.016);
+    const color = sampleTagColor(ctx, tx - fontSize * 2, ty + fontSize, matchedDarkInk);
+    ctx.fillStyle = color;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.fillText(text, tx, ty);
+  } else {
+    const tx = drawX + drawW - Math.round(refSide * 0.02);
+    const ty = drawY + drawH - Math.round(refSide * 0.011);
+    const color = sampleTagColor(ctx, tx - fontSize * 2, ty - fontSize, matchedDarkInk);
+    ctx.fillStyle = color;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(text, tx, ty);
+  }
+
+  ctx.restore();
+}
+
+export const ID_TAG_STYLES: { id: IdTagStyle; label: string }[] = [
+  { id: "camouflage", label: "Camouflage (Auto)" },
+  { id: "faint", label: "Ultra-Faint" },
+  { id: "clear", label: "Readable" },
+];
+
+export const ID_TAG_POSITIONS: { id: IdTagPosition; label: string }[] = [
+  { id: "edge", label: "Side Edge (No Overlap)" },
+  { id: "top-right", label: "Top-Right Corner" },
+  { id: "bottom-right", label: "Bottom-Right Corner" },
+];

@@ -40,6 +40,7 @@ import {
   type StandDesign,
 } from "@/lib/stand-designs";
 import { DEFAULT_QR_CONFIG } from "@/lib/constants";
+import { drawMicroIdTag } from "@/lib/id-tag";
 import { buildQrStylingOptions } from "@/lib/qr-export";
 import { buildQrLink, cn } from "@/lib/utils";
 import type {
@@ -398,18 +399,17 @@ export function StandDesignsClient({
     }
 
     if (showCodeTag && product) {
-      const fontSize = Math.max(16, Math.round(outputPx * 0.017));
-      ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
-      ctx.fillStyle = design.matchedQrColor;
-      ctx.globalAlpha = 0.55;
-      ctx.textAlign = "right";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(
-        product.product_code,
-        outputPx - Math.round(outputPx * 0.025),
-        outputPx - Math.round(outputPx * 0.018)
-      );
-      ctx.globalAlpha = 1;
+      drawMicroIdTag({
+        ctx,
+        text: product.product_code,
+        drawX: 0,
+        drawY: 0,
+        drawW: outputPx,
+        drawH: outputPx,
+        matchedDarkInk: design.matchedQrColor,
+        style: "camouflage",
+        position: "edge",
+      });
     }
 
     return canvas;
