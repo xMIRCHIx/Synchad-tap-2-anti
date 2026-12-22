@@ -70,7 +70,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 function canvasToBlob(canvas: HTMLCanvasElement, format: "png" | "jpeg"): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const mime = format === "jpeg" ? "image/jpeg" : "image/png";
-    const quality = format === "jpeg" ? 0.94 : 1.0;
+    const quality = format === "jpeg" ? 0.98 : 1.0;
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error(`${format.toUpperCase()} export failed`))),
       mime,
@@ -660,22 +660,23 @@ export function SheetPrintClient({
     }
   }
 
-  async function handleDownloadSheetImages() {
+  async function handleDownloadSheetImages(formatOverride?: "png" | "jpeg") {
     if (sheets.length === 0) {
       toast.error("Select at least one product first.");
       return;
     }
-    const ext = exportFormat === "jpeg" ? "jpg" : "png";
+    const fmt = formatOverride ?? exportFormat;
+    const ext = fmt === "jpeg" ? "jpg" : "png";
     setExportState({
       active: true,
-      label: `Rendering ${sheets.length} sheet ${ext.toUpperCase()} image(s)...`,
+      label: `Rendering ${sheets.length} sheet ${ext.toUpperCase()} image(s) at ${exportDpi} DPI...`,
       current: 0,
       total: sheets.length,
     });
     try {
       if (sheets.length === 1) {
         const canvas = await renderSheetCanvas(sheets[0], 0, 1, exportDpi);
-        const blob = await canvasToBlob(canvas, exportFormat);
+        const blob = await canvasToBlob(canvas, fmt);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -687,8 +688,8 @@ export function SheetPrintClient({
         const zip = new JSZip();
         for (let s = 0; s < sheets.length; s++) {
           const canvas = await renderSheetCanvas(sheets[s], s, sheets.length, exportDpi);
-          const blob = await canvasToBlob(canvas, exportFormat);
-          zip.file(`sheet-${String(s + 1).padStart(2, "0")}-${sheetPresetId}.${ext}`, blob);
+          const blob = await canvasToBlob(canvas, fmt);
+          zip.file(`sheet-${String(s + 1).padStart(2, "0")}-${sheetPresetId}-${exportDpi}dpi.${ext}`, blob);
           setExportState({
             active: true,
             label: `Rendered sheet ${s + 1}/${sheets.length}`,
@@ -703,7 +704,7 @@ export function SheetPrintClient({
         a.download = `tapsync-collage-sheets-${sheets.length}-${ext}.zip`;
         a.click();
         URL.revokeObjectURL(url);
-        toast.success(`Downloaded ZIP with ${sheets.length} printable sheets!`);
+        toast.success(`Downloaded ZIP with ${sheets.length} high-res ${ext.toUpperCase()} sheets!`);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Image export failed");
@@ -735,8 +736,8 @@ export function SheetPrintClient({
     try {
       const dataUrls: string[] = [];
       for (let s = 0; s < sheets.length; s++) {
-        const canvas = await renderSheetCanvas(sheets[s], s, sheets.length, 240);
-        dataUrls.push(canvas.toDataURL("image/jpeg", 0.94));
+        const canvas = await renderSheetCanvas(sheets[s], s, sheets.length, 300);
+        dataUrls.push(canvas.toDataURL("image/jpeg", 0.98));
         setExportState({
           active: true,
           label: `Prepared sheet ${s + 1}/${sheets.length}`,
@@ -834,10 +835,18 @@ export function SheetPrintClient({
           <Button
             variant="outline"
             disabled={exportState.active || sheets.length === 0}
-            onClick={handleDownloadSheetImages}
+            onClick={() => handleDownloadSheetImages("jpeg")}
           >
             {sheets.length > 1 ? <FileArchive className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-            {sheets.length > 1 ? `Sheets ZIP (${sheets.length})` : `Sheet ${exportFormat.toUpperCase()}`}
+            {sheets.length > 1 ? `JPEG ZIP (${sheets.length})` : "Sheet JPEG"}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={exportState.active || sheets.length === 0}
+            onClick={() => handleDownloadSheetImages("png")}
+          >
+            {sheets.length > 1 ? <FileArchive className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+            {sheets.length > 1 ? `PNG ZIP (${sheets.length})` : "Sheet PNG"}
           </Button>
           <Button
             variant="outline"
