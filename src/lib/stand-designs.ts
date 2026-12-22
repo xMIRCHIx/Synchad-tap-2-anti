@@ -373,7 +373,18 @@ export const STAND_DESIGNS: StandDesign[] = [
     qrBox: { x: 0.5275, y: 0.3833, width: 0.4192, height: 0.4167 },
   },
 
-  // --- GOOGLE REVIEWS BATCH 4 (3) ---
+  // --- GOOGLE REVIEWS BATCH 4 (4) ---
+  {
+    id: "google-teal-gold-wave",
+    name: "Teal Gold Wave",
+    subtitle: "5-star luxury · Gold rim",
+    platform: "google_review",
+    style: "luxury",
+    imagePath: "/designs/google-teal-gold-wave.jpg",
+    accentSwatch: "#042f40",
+    matchedQrColor: "#072240",
+    qrBox: { x: 0.56, y: 0.4992, width: 0.3325, height: 0.3325 },
+  },
   {
     id: "google-tap-only",
     name: "Classic 5-Star Tap Only",
@@ -455,7 +466,18 @@ export const STAND_DESIGNS: StandDesign[] = [
     qrBox: { x: 0.5175, y: 0.3246, width: 0.4155, height: 0.4242 },
   },
 
-  // --- WHATSAPP (3) ---
+  // --- WHATSAPP (4) ---
+  {
+    id: "wa-forest-gold-wave",
+    name: "Forest Gold Wave",
+    subtitle: "Chat with us · Gold rim",
+    platform: "whatsapp",
+    style: "luxury",
+    imagePath: "/designs/wa-forest-gold-wave.jpg",
+    accentSwatch: "#013c20",
+    matchedQrColor: "#03532c",
+    qrBox: { x: 0.559, y: 0.5183, width: 0.3317, height: 0.3214 },
+  },
   {
     id: "wa-emerald-gold",
     name: "Emerald Gold Waves",

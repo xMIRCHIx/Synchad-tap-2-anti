@@ -23,6 +23,7 @@ import JSZip from "jszip";
 import { PDFDocument, rgb } from "pdf-lib";
 import QRCode from "qrcode";
 import { toast } from "sonner";
+import { STAND_DESIGNS } from "@/lib/stand-designs";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   Button,
@@ -623,7 +624,7 @@ export function PrintStudioClient({
             href="/designs"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-3 text-xs font-semibold text-accent hover:opacity-90"
           >
-            <Sparkles className="h-3.5 w-3.5" /> 37 Ready Designs
+            <Sparkles className="h-3.5 w-3.5" /> {STAND_DESIGNS.length} Ready Designs
           </Link>
           <Button
             variant="outline"
