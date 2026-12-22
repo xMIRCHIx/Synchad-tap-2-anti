@@ -650,3 +650,92 @@ export const STAND_PRINT_SIZES: StandPrintSize[] = [
   { id: "6in", label: "6×6 in · 300 DPI (1800px)", inches: 6, pixels: 1800 },
   { id: "8in", label: "8×8 in Ultra (2400px)", inches: 8, pixels: 2400 },
 ];
+
+/* =====================================================================
+ * 4-in-1 Wide Landscape Combo Counter Stands (Separate Filter & Studio)
+ * ===================================================================== */
+
+export type ComboSlotKey = "google" | "instagram" | "whatsapp" | "upi";
+
+export interface ComboSlot {
+  key: ComboSlotKey;
+  label: string;
+  placeholder: string;
+  inkColor: string;
+  box: StandDesignQrBox;
+}
+
+export interface ComboDesign {
+  id: string;
+  name: string;
+  subtitle: string;
+  imagePath: string;
+  widthPx: number;
+  heightPx: number;
+  slots: ComboSlot[];
+  logoCircle: {
+    cx: number;
+    cy: number;
+    /** Radius relative to image width */
+    rPxRatio: number;
+  };
+}
+
+export interface ComboPrintSize {
+  id: string;
+  label: string;
+  widthIn: number;
+  heightIn: number;
+  widthPx: number;
+  heightPx: number;
+}
+
+export const COMBO_DESIGNS: ComboDesign[] = [
+  {
+    id: "combo-4in1-gold",
+    name: "4-in-1 Luxury Gold Counter Stand",
+    subtitle: "Google · Instagram · WhatsApp · UPI + Center Logo",
+    imagePath: "/designs/combo-4in1-gold.jpg",
+    widthPx: 2000,
+    heightPx: 1375,
+    slots: [
+      {
+        key: "google",
+        label: "Google Review",
+        placeholder: "https://g.page/r/.../review",
+        inkColor: "#1d4ed8",
+        box: { x: 0.059, y: 0.1433, width: 0.1815, height: 0.264 },
+      },
+      {
+        key: "instagram",
+        label: "Instagram",
+        placeholder: "https://instagram.com/yourshop",
+        inkColor: "#be185d",
+        box: { x: 0.2925, y: 0.1433, width: 0.1815, height: 0.264 },
+      },
+      {
+        key: "whatsapp",
+        label: "WhatsApp",
+        placeholder: "https://wa.me/91...",
+        inkColor: "#15803d",
+        box: { x: 0.5255, y: 0.1433, width: 0.1815, height: 0.264 },
+      },
+      {
+        key: "upi",
+        label: "Pay Us (UPI)",
+        placeholder: "upi://pay?pa=shop@upi&pn=Shop",
+        inkColor: "#0f2744",
+        box: { x: 0.759, y: 0.1433, width: 0.1815, height: 0.264 },
+      },
+    ],
+    logoCircle: { cx: 0.5, cy: 0.6996, rPxRatio: 0.066 },
+  },
+];
+
+export const COMBO_PRINT_SIZES: ComboPrintSize[] = [
+  { id: "6in", label: "6 × 4.1 in · 300 DPI (Desk · 2-up A4)", widthIn: 6, heightIn: 4.125, widthPx: 1800, heightPx: 1238 },
+  { id: "orig", label: "Original Crisp (2000 × 1375px)", widthIn: 6.67, heightIn: 4.58, widthPx: 2000, heightPx: 1375 },
+  { id: "8in", label: "8 × 5.5 in · 300 DPI (Counter Stand)", widthIn: 8, heightIn: 5.5, widthPx: 2400, heightPx: 1650 },
+  { id: "9in", label: "9 × 6.2 in · 300 DPI (Acrylic Stand)", widthIn: 9, heightIn: 6.1875, widthPx: 2700, heightPx: 1856 },
+  { id: "12in", label: "12 × 8.25 in · 300 DPI (Large Stand)", widthIn: 12, heightIn: 8.25, widthPx: 3600, heightPx: 2475 },
+];

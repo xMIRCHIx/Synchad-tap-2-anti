@@ -31,6 +31,7 @@ import {
   Switch,
 } from "@/components/ui/primitives";
 import {
+  COMBO_DESIGNS,
   DESIGN_PLATFORMS,
   DESIGN_STYLES,
   STAND_DESIGNS,
@@ -39,6 +40,7 @@ import {
   type DesignStyle,
   type StandDesign,
 } from "@/lib/stand-designs";
+import { ComboStandStudio } from "@/components/designs/combo-stand-studio";
 import { DEFAULT_QR_CONFIG } from "@/lib/constants";
 import { drawMicroIdTag } from "@/lib/id-tag";
 import { buildQrStylingOptions } from "@/lib/qr-export";
@@ -148,8 +150,8 @@ export function StandDesignsClient({
   const initialBatch = searchParams.get("batch") || "all";
   const initialIdsParam = searchParams.get("ids");
 
-  // Clean separate views: Google Reviews | Instagram | WhatsApp | All
-  const [platformTab, setPlatformTab] = React.useState<DesignPlatform | "all">("google_review");
+  // Clean separate views: Google Reviews | Instagram | WhatsApp | 4-in-1 Combo | All
+  const [platformTab, setPlatformTab] = React.useState<DesignPlatform | "combo_4in1" | "all">("google_review");
   const [styleFilter, setStyleFilter] = React.useState<DesignStyle | "all">("all");
   const [selectedDesignId, setSelectedDesignId] = React.useState<string>(STAND_DESIGNS[0].id);
 
@@ -221,6 +223,7 @@ export function StandDesignsClient({
   // Filtered designs for main gallery
   const platformDesigns = React.useMemo(() => {
     if (platformTab === "all") return STAND_DESIGNS;
+    if (platformTab === "combo_4in1") return [];
     return STAND_DESIGNS.filter((d) => d.platform === platformTab);
   }, [platformTab]);
 
@@ -716,13 +719,10 @@ export function StandDesignsClient({
       {/* Platform Separate View Tabs + Sub-Style Filter Gallery */}
       <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Platform Tabs: Google Reviews / Instagram / WhatsApp / All */}
+          {/* Platform Tabs: Google Reviews / Instagram / WhatsApp / 4-in-1 Combo / All */}
           <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-            {DESIGN_PLATFORMS.map((tab) => {
-              const count =
-                tab.id === "all"
-                  ? STAND_DESIGNS.length
-                  : STAND_DESIGNS.filter((d) => d.platform === tab.id).length;
+            {DESIGN_PLATFORMS.filter((t) => t.id !== "all").map((tab) => {
+              const count = STAND_DESIGNS.filter((d) => d.platform === tab.id).length;
               const active = platformTab === tab.id;
               return (
                 <button
@@ -751,27 +751,77 @@ export function StandDesignsClient({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setPlatformTab("combo_4in1");
+                setStyleFilter("all");
+              }}
+              className={cn(
+                "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors active:scale-95",
+                platformTab === "combo_4in1"
+                  ? "border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                  : "border-border bg-surface text-muted hover:border-border-strong hover:text-foreground"
+              )}
+            >
+              <span>4-in-1 Combo</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 font-mono text-[10px]",
+                  platformTab === "combo_4in1"
+                    ? "bg-amber-500 text-white"
+                    : "bg-surface-muted text-muted"
+                )}
+              >
+                {COMBO_DESIGNS.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPlatformTab("all");
+                setStyleFilter("all");
+              }}
+              className={cn(
+                "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors active:scale-95",
+                platformTab === "all"
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-border bg-surface text-muted hover:border-border-strong hover:text-foreground"
+              )}
+            >
+              <span>All Designs</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 font-mono text-[10px]",
+                  platformTab === "all" ? "bg-accent/15 text-accent" : "bg-surface-muted text-muted"
+                )}
+              >
+                {STAND_DESIGNS.length}
+              </span>
+            </button>
           </div>
 
           {/* Bulk Quick Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={selectedProducts.length === 0}
-              onClick={handleApplyDesignToSelected}
-            >
-              <Wand2 className="h-3.5 w-3.5 text-accent" /> Apply to All Selected
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={selectedProducts.length === 0 || filteredDesigns.length === 0}
-              onClick={handleVarietyMixSelected}
-            >
-              <Shuffle className="h-3.5 w-3.5 text-accent" /> Mix View ({filteredDesigns.length})
-            </Button>
-          </div>
+          {platformTab !== "combo_4in1" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={selectedProducts.length === 0}
+                onClick={handleApplyDesignToSelected}
+              >
+                <Wand2 className="h-3.5 w-3.5 text-accent" /> Apply to All Selected
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={selectedProducts.length === 0 || filteredDesigns.length === 0}
+                onClick={handleVarietyMixSelected}
+              >
+                <Shuffle className="h-3.5 w-3.5 text-accent" /> Mix View ({filteredDesigns.length})
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Sub-style Filter Chips */}
@@ -804,8 +854,8 @@ export function StandDesignsClient({
           </div>
         )}
 
-        {/* Gallery Grid or Clean Empty State (Instagram / WhatsApp ready!) */}
-        {filteredDesigns.length === 0 ? (
+        {/* Gallery Grid or Clean Empty State (hidden for 4-in-1 Combo tab which renders its own studio below) */}
+        {platformTab === "combo_4in1" ? null : filteredDesigns.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-surface-muted/25 px-6 py-12 text-center">
             <ImageIcon className="mx-auto mb-2.5 h-8 w-8 text-muted/50" />
             <p className="text-sm font-semibold text-foreground">
@@ -860,7 +910,10 @@ export function StandDesignsClient({
         )}
       </Card>
 
-      {/* Main Studio Area: Live Preview + Options + Per-Business Products Picker */}
+      {platformTab === "combo_4in1" ? (
+        <ComboStandStudio products={products} baseUrl={baseUrl} />
+      ) : (
+      /* Main Studio Area: Live Preview + Options + Per-Business Products Picker */
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* Live Print Preview */}
         <Card className="p-4 sm:p-5 xl:col-span-5 flex flex-col gap-3">
@@ -1279,6 +1332,7 @@ export function StandDesignsClient({
           </div>
         </Card>
       </div>
+      )}
 
       {/* Per-Business Design Picker Modal */}
       <Modal
