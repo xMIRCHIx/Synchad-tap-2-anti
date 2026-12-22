@@ -639,6 +639,12 @@ export function StandDesignsClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/sheet-print"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-3 text-xs font-semibold text-accent transition hover:opacity-90"
+          >
+            <Printer className="h-3.5 w-3.5" /> A4 Sheet Collage
+          </Link>
           <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs font-semibold">
             {(["png", "jpeg"] as const).map((fmt) => (
               <button

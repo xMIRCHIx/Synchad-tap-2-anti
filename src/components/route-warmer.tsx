@@ -8,6 +8,7 @@ const WARM_ROUTES = [
   "/products",
   "/batches",
   "/designs",
+  "/sheet-print",
   "/customers",
   "/analytics",
   "/print-studio",

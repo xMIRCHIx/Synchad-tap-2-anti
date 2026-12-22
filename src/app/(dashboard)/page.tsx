@@ -1,13 +1,10 @@
 import Link from "next/link";
 import {
   QrCode,
-  Nfc,
   Plus,
   Layers,
   Printer,
   ArrowUpRight,
-  Clock,
-  Activity,
 } from "lucide-react";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getWorkspaceSettings } from "@/lib/supabase/auth";
@@ -24,33 +21,26 @@ import {
 import {
   formatCurrency,
   formatNumber,
-  formatRelativeTime,
 } from "@/lib/utils";
 import { PRODUCT_TYPES, getProductTypeMeta } from "@/lib/constants";
-import type { AnalyticsSeriesPoint, Product, ScanEvent } from "@/types/database";
+import type { AnalyticsSeriesPoint, Product } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardOverviewPage() {
   const supabase = createSupabaseAdminClient();
 
-  const [settings, productsRes, seriesRes, eventsRes] = await Promise.all([
+  const [settings, productsRes, seriesRes] = await Promise.all([
     getWorkspaceSettings(),
     supabase
       .from("products")
       .select("*, customers(id, name, business_name)")
       .order("created_at", { ascending: false }),
     supabase.rpc("get_analytics_series", { p_days: 30, p_product_id: null }),
-    supabase
-      .from("scan_events")
-      .select("*, products(id, product_code, name)")
-      .order("scanned_at", { ascending: false })
-      .limit(8),
   ]);
 
   const products = (productsRes.data ?? []) as Product[];
   const series = (seriesRes.data ?? []) as AnalyticsSeriesPoint[];
-  const recentEvents = (eventsRes.data ?? []) as ScanEvent[];
 
   const totalProducts = products.length;
   const activeProducts = products.filter((p) => p.status === "active").length;
@@ -218,9 +208,9 @@ export default async function DashboardOverviewPage() {
         </Card>
       </div>
 
-      {/* Category Breakdown + Top Products + Live Activity */}
+      {/* Category Breakdown + Top Products */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Card className="p-5 xl:col-span-4">
+        <Card className="p-5 xl:col-span-5">
           <div className="mb-3">
             <h2 className="text-sm font-semibold text-foreground">Product Mix</h2>
             <p className="text-xs text-muted">Units created by category</p>
@@ -228,7 +218,7 @@ export default async function DashboardOverviewPage() {
           <ProductTypeBarChart data={categoryData} />
         </Card>
 
-        <Card className="p-5 xl:col-span-5">
+        <Card className="p-5 xl:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-foreground">Top Performing</h2>
@@ -302,67 +292,6 @@ export default async function DashboardOverviewPage() {
                   </Link>
                 );
               })}
-            </div>
-          )}
-        </Card>
-
-        <Card className="p-5 xl:col-span-3">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                Live Activity
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                </span>
-              </h2>
-              <p className="text-xs text-muted">Latest scans &amp; taps</p>
-            </div>
-            <Activity className="h-4 w-4 text-muted" />
-          </div>
-
-          {recentEvents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border py-10 text-center">
-              <Clock className="mx-auto mb-2 h-6 w-6 text-muted/60" />
-              <p className="text-xs text-muted">
-                Waiting for your first live scan or tap.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {recentEvents.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="flex items-start gap-2.5 rounded-xl bg-surface-muted/45 p-2.5 transition-colors hover:bg-surface-muted"
-                >
-                  <div
-                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                      ev.channel === "nfc"
-                        ? "bg-nfc-soft text-nfc"
-                        : "bg-qr-soft text-qr"
-                    }`}
-                  >
-                    {ev.channel === "nfc" ? (
-                      <Nfc className="h-3.5 w-3.5" />
-                    ) : (
-                      <QrCode className="h-3.5 w-3.5" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-medium text-foreground">
-                        {ev.products?.name || "Smart product"}
-                      </span>
-                      <span className="shrink-0 text-[10px] text-muted">
-                        {formatRelativeTime(ev.scanned_at)}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-muted">
-                      {ev.channel === "nfc" ? "NFC Tap" : "QR Scan"} · {ev.os}
-                    </div>
-                  </div>
-                </div>
-              ))}
             </div>
           )}
         </Card>
