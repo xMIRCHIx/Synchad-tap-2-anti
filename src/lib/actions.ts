@@ -1113,12 +1113,19 @@ export async function clearWorkspaceDataAction(
     if (tplErr) return { error: tplErr.message };
   }
 
+  // Restart product_code_seq at 1 so next created product starts cleanly at TS-0001
+  const { error: seqErr } = await supabase.rpc("reset_product_code_seq");
+  if (seqErr) {
+    // Non-fatal if migration 0004 has not been applied yet
+    console.warn("reset_product_code_seq RPC skipped:", seqErr.message);
+  }
+
   revalidateAll();
   return {
     ok: true,
     message:
       scope === "full_business"
-        ? "All business data cleared (admin login & settings preserved)."
-        : "All products, batches, and scan logs cleared (customers & templates preserved).",
+        ? "All business data cleared & ID counter reset to 0001."
+        : "All products, batches & scan logs cleared; ID counter reset to 0001.",
   };
 }

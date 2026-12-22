@@ -303,7 +303,7 @@ begin
 
   loop
     seq_num := nextval('public.product_code_seq');
-    candidate := prefix || '-' || lpad(seq_num::text, 4, '0');
+    candidate := prefix || '-' || lpad(seq_num::text, greatest(4, length(seq_num::text)), '0');
     exit when not exists (select 1 from public.products where product_code = candidate);
   end loop;
 
