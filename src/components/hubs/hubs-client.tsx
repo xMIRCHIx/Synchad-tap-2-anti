@@ -122,6 +122,7 @@ export function HubsClient({
 
   const [saving, setSaving] = React.useState(false);
   const [uploadingLogo, setUploadingLogo] = React.useState(false);
+  const [uploadingQrForId, setUploadingQrForId] = React.useState<string | null>(null);
   const [attachProductId, setAttachProductId] = React.useState("");
   const [attaching, setAttaching] = React.useState(false);
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
@@ -219,6 +220,32 @@ export function HubsClient({
       toast.error(err instanceof Error ? err.message : "Logo upload failed");
     } finally {
       setUploadingLogo(false);
+    }
+  }
+
+  async function handleUpiQrUpload(linkId: string, e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("UPI QR image must be under 4 MB.");
+      return;
+    }
+    setUploadingQrForId(linkId);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const filePath = `hubs/upi/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error } = await supabase.storage
+        .from("qr-logos")
+        .upload(filePath, file, { cacheControl: "31536000", upsert: false });
+      if (error) throw error;
+      const { data } = supabase.storage.from("qr-logos").getPublicUrl(filePath);
+      updateLink(linkId, { qr_image_url: data.publicUrl });
+      toast.success("UPI QR uploaded! Shown inside the Pay with UPI drawer.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "UPI QR upload failed");
+    } finally {
+      setUploadingQrForId(null);
     }
   }
 
@@ -788,6 +815,51 @@ export function HubsClient({
                       placeholder={meta.placeholder}
                       className="h-8 font-mono text-[11px]"
                     />
+                    {item.type === "upi" && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-indigo-500/35 bg-indigo-500/5 px-2.5 py-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {item.qr_image_url ? (
+                            <>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={item.qr_image_url}
+                                alt="UPI QR"
+                                className="h-9 w-9 rounded border border-border bg-white object-contain"
+                              />
+                              <span className="truncate text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                UPI QR PNG attached
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-muted">
+                              Optional: Upload PhonePe / GPay / Paytm QR PNG
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-foreground hover:bg-surface-muted">
+                            <ImagePlus className="h-3 w-3" />
+                            {uploadingQrForId === item.id ? "Uploading…" : item.qr_image_url ? "Replace QR" : "Upload QR"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleUpiQrUpload(item.id, e)}
+                            />
+                          </label>
+                          {item.qr_image_url && (
+                            <button
+                              type="button"
+                              onClick={() => updateLink(item.id, { qr_image_url: undefined })}
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-muted hover:text-rose-500"
+                              title="Remove UPI QR"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

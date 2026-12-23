@@ -23,6 +23,8 @@ export interface HubLinkItem {
   subtitle?: string;
   url: string;
   highlight?: boolean;
+  /** Optional uploaded GPay/PhonePe/Paytm QR PNG/JPG URL (used only when type === "upi") */
+  qr_image_url?: string;
 }
 
 export interface SmartHub {
@@ -404,4 +406,62 @@ export function normalizeHubLinkUrl(
 export function buildHubPublicUrl(slug: string, baseUrl: string): string {
   const cleanBase = baseUrl.replace(/\/+$/, "");
   return `${cleanBase}/h/${slug}`;
+}
+
+export interface UpiPaymentLinks {
+  pa: string;
+  genericUrl: string;
+  gpayUrl: string;
+  phonepeUrl: string;
+  paytmUrl: string;
+}
+
+/**
+ * Extracts UPI VPA (pa) & builds cross-platform deep links:
+ * - Android generic chooser (`upi://pay?...`)
+ * - iPhone + Android direct app links (GPay `tez://`, PhonePe `phonepe://`, Paytm `paytmmp://`)
+ */
+export function buildUpiPaymentLinks(
+  rawUrl: string,
+  businessName?: string
+): UpiPaymentLinks | null {
+  const val = (rawUrl || "").trim();
+  if (!val) return null;
+
+  let pa = "";
+  let pn = (businessName || "Merchant").trim();
+  let am = "";
+  let cu = "INR";
+
+  if (val.toLowerCase().startsWith("upi://")) {
+    try {
+      const parsed = new URL(val);
+      pa = parsed.searchParams.get("pa") || "";
+      pn = parsed.searchParams.get("pn") || pn;
+      am = parsed.searchParams.get("am") || "";
+      cu = parsed.searchParams.get("cu") || "INR";
+    } catch {
+      return null;
+    }
+  } else if (val.includes("@") && !val.includes("://")) {
+    pa = val;
+  } else {
+    return null;
+  }
+
+  if (!pa) return null;
+  const qp = new URLSearchParams();
+  qp.set("pa", pa);
+  qp.set("pn", pn);
+  if (am) qp.set("am", am);
+  qp.set("cu", cu);
+  const query = qp.toString();
+
+  return {
+    pa,
+    genericUrl: `upi://pay?${query}`,
+    gpayUrl: `tez://upi/pay?${query}`,
+    phonepeUrl: `phonepe://pay?${query}`,
+    paytmUrl: `paytmmp://pay?${query}`,
+  };
 }

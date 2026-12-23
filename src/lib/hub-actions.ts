@@ -49,8 +49,16 @@ export async function saveSmartHubAction(input: SaveSmartHubInput): Promise<{
       subtitle: String(l.subtitle || "").trim() || undefined,
       url: String(l.url || "").trim(),
       highlight: Boolean(l.highlight),
+      qr_image_url:
+        l.type === "upi" && l.qr_image_url?.trim()
+          ? l.qr_image_url.trim()
+          : undefined,
     }))
-    .filter((l) => l.label.length > 0 && l.url.length > 0);
+    .filter(
+      (l) =>
+        l.label.length > 0 &&
+        (l.url.length > 0 || (l.type === "upi" && Boolean(l.qr_image_url)))
+    );
 
   const payload = {
     slug,

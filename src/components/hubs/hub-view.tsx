@@ -1,5 +1,6 @@
 import { ArrowUpRight, CheckCircle2, Sparkles, Star } from "lucide-react";
 import { HubLinkGlyph } from "@/components/hubs/hub-icon";
+import { HubUpiCard } from "@/components/hubs/hub-upi-card";
 import {
   HUB_THEMES,
   getHubLinkMeta,
@@ -119,6 +120,19 @@ export function HubView({
         {featured.length > 0 && (
           <section className="mt-7 space-y-3">
             {featured.map((item) => {
+              if (item.type === "upi") {
+                return (
+                  <HubUpiCard
+                    key={item.id}
+                    item={item}
+                    businessName={hub.title}
+                    themeId={hub.theme}
+                    layoutStyle={hub.layout_style}
+                    featured
+                    preview={preview}
+                  />
+                );
+              }
               const href = normalizeHubLinkUrl(item.url, item.type, hub.title) || "#";
               const isExternal = href.startsWith("http");
               return (
@@ -169,6 +183,18 @@ export function HubView({
             }
           >
             {regular.map((item) => {
+              if (item.type === "upi") {
+                return (
+                  <HubUpiCard
+                    key={item.id}
+                    item={item}
+                    businessName={hub.title}
+                    themeId={hub.theme}
+                    layoutStyle={hub.layout_style}
+                    preview={preview}
+                  />
+                );
+              }
               const meta = getHubLinkMeta(item.type);
               const href = normalizeHubLinkUrl(item.url, item.type, hub.title) || "#";
               const isExternal = href.startsWith("http");
