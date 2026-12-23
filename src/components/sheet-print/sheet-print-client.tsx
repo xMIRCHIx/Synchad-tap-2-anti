@@ -1544,7 +1544,10 @@ export function SheetPrintClient({
                               writingMode: idTagPosition === "edge" ? "vertical-rl" : undefined,
                               transform: idTagPosition === "edge" ? "rotate(180deg)" : undefined,
                               color:
-                                d.id.includes("noir") || d.id === "maroon-arch" || d.id === "insta-neon-lens"
+                                d.id.includes("noir") ||
+                                d.id.includes("peacock") ||
+                                d.id === "maroon-arch" ||
+                                d.id === "insta-neon-lens"
                                   ? "#f1f5f9"
                                   : d.matchedQrColor,
                               opacity: idTagStyle === "faint" ? 0.17 : idTagStyle === "clear" ? 0.52 : 0.28,
