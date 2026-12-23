@@ -20,6 +20,7 @@ import {
   Loader2,
   Sparkles,
   LayoutGrid,
+  Link2,
 } from "lucide-react";
 import { searchCommandPaletteAction } from "@/lib/actions";
 import { STAND_DESIGNS } from "@/lib/stand-designs";
@@ -89,6 +90,7 @@ export function CommandPalette({
       { id: "nav-batches", label: "Bulk Batches", hint: "Manage lots & ZIP downloads", group: "Navigate", icon: Layers, onSelect: go("/batches") },
       { id: "nav-designs", label: `Stand Designs (${STAND_DESIGNS.length} Ready)`, hint: "Google Review, Insta & WhatsApp PNG/JPEG/PDF", group: "Navigate", icon: Sparkles, onSelect: go("/designs") },
       { id: "nav-sheet-print", label: "Sheet Collage Print", hint: "Auto-pack 4×4 / 5×5 cards on A4 with cut gaps", group: "Navigate", icon: LayoutGrid, onSelect: go("/sheet-print") },
+      { id: "nav-hubs", label: "Smart Link Hubs", hint: "Multi-link pages for NFC & QR (Google, Insta, WA, UPI)", group: "Navigate", icon: Link2, onSelect: go("/hubs") },
       { id: "nav-print", label: "Print Studio", hint: "300 DPI stand composer", group: "Navigate", icon: Printer, onSelect: go("/print-studio") },
       { id: "nav-customers", label: "Customers CRM", hint: "Clients & pending dues", group: "Navigate", icon: Users, onSelect: go("/customers") },
       { id: "nav-analytics", label: "Analytics", hint: "Trends & OS breakdown", group: "Navigate", icon: BarChart3, onSelect: go("/analytics") },

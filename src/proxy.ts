@@ -5,6 +5,7 @@ const PUBLIC_PREFIXES = [
   "/q/",
   "/n/",
   "/s/",
+  "/h/",
   "/login",
   "/_next/",
   "/favicon.ico",
@@ -82,6 +83,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!q/|n/|s/|api/health|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|designs/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!q/|n/|s/|h/|api/health|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|designs/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

@@ -43,6 +43,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/q/") ||
     url.pathname.startsWith("/n/") ||
     url.pathname.startsWith("/s/") ||
+    url.pathname.startsWith("/h/") ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/login")
   ) {
