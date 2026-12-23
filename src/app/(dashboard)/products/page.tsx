@@ -14,7 +14,7 @@ export default async function ProductsPage() {
     supabase
       .from("products")
       .select("*, customers(id, name, business_name, phone, email), batches(id, name)")
-      .order("created_at", { ascending: false }),
+      .order("product_code", { ascending: true }),
     supabase
       .from("customers")
       .select("id, name, business_name")

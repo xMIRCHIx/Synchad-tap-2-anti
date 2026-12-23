@@ -19,6 +19,8 @@ import {
   SlidersHorizontal,
   PackageCheck,
   RotateCcw,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import Papa from "papaparse";
 import { toast } from "sonner";
@@ -99,6 +101,8 @@ export function ProductsClient({
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [paymentFilter, setPaymentFilter] = React.useState("all");
   const [batchFilter, setBatchFilter] = React.useState(searchParams.get("batch") || "all");
+  const [sortBy, setSortBy] = React.useState<"code" | "created" | "name" | "scans" | "price">("code");
+  const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc");
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = React.useState(false);
@@ -113,7 +117,7 @@ export function ProductsClient({
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    const list = products.filter((p) => {
       if (typeFilter !== "all" && p.product_type !== typeFilter) return false;
       if (statusFilter !== "all" && p.status !== statusFilter) return false;
       if (paymentFilter !== "all" && p.payment_status !== paymentFilter) return false;
@@ -136,7 +140,34 @@ export function ProductsClient({
       }
       return true;
     });
-  }, [products, search, typeFilter, statusFilter, paymentFilter, batchFilter]);
+
+    const extractCodeNum = (code: string) => {
+      const m = code.match(/(\d+)(?!.*\d)/);
+      return m ? Number(m[1]) : 0;
+    };
+
+    const sorted = [...list].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "code") {
+        cmp = extractCodeNum(a.product_code) - extractCodeNum(b.product_code);
+        if (cmp === 0) cmp = a.product_code.localeCompare(b.product_code);
+      } else if (sortBy === "created") {
+        cmp = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        if (cmp === 0) cmp = extractCodeNum(a.product_code) - extractCodeNum(b.product_code);
+      } else if (sortBy === "name") {
+        cmp = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+      } else if (sortBy === "scans") {
+        const sa = Number(a.qr_scan_count || 0) + Number(a.nfc_tap_count || 0);
+        const sb = Number(b.qr_scan_count || 0) + Number(b.nfc_tap_count || 0);
+        cmp = sa - sb;
+      } else if (sortBy === "price") {
+        cmp = Number(a.selling_price || 0) - Number(b.selling_price || 0);
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+
+    return sorted;
+  }, [products, search, typeFilter, statusFilter, paymentFilter, batchFilter, sortBy, sortDir]);
 
   const allSelected =
     filtered.length > 0 && filtered.every((p) => selected.has(p.id));
@@ -474,6 +505,46 @@ export function ProductsClient({
               </option>
             ))}
           </Select>
+        </div>
+
+        {/* Sort Order Row */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+          <div className="text-xs text-muted tabular-nums">
+            Showing <span className="font-semibold text-foreground">{filtered.length}</span> of{" "}
+            <span className="font-semibold text-foreground">{products.length}</span> products
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted">Sort by:</span>
+            <Select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as "code" | "created" | "name" | "scans" | "price")
+              }
+              className="h-8 w-auto min-w-[140px] text-xs"
+            >
+              <option value="code">Serial ID (TS-0001)</option>
+              <option value="created">Date Created</option>
+              <option value="name">Product Name</option>
+              <option value="scans">Scans &amp; Taps</option>
+              <option value="price">Selling Price</option>
+            </Select>
+            <button
+              type="button"
+              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted active:scale-95"
+              title={sortDir === "asc" ? "Currently Ascending — click for Descending" : "Currently Descending — click for Ascending"}
+            >
+              {sortDir === "asc" ? (
+                <>
+                  <ArrowUp className="h-3.5 w-3.5 text-accent" /> Asc (1→9)
+                </>
+              ) : (
+                <>
+                  <ArrowDown className="h-3.5 w-3.5 text-accent" /> Desc (9→1)
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </Card>
 
