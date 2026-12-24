@@ -147,7 +147,7 @@ export function SheetPrintClient({
   const [showCutLines, setShowCutLines] = React.useState<boolean>(true);
   const [showCodeTag, setShowCodeTag] = React.useState<boolean>(true);
   const [idTagStyle, setIdTagStyle] = React.useState<IdTagStyle>("camouflage");
-  const [idTagPosition, setIdTagPosition] = React.useState<IdTagPosition>("edge");
+  const [idTagPosition, setIdTagPosition] = React.useState<IdTagPosition>("bottom-right");
   const [showSheetFooter, setShowSheetFooter] = React.useState<boolean>(false);
   const [qrColorMode, setQrColorMode] = React.useState<"match" | "black">("match");
   const [innerPaddingPct, setInnerPaddingPct] = React.useState<number>(7);
@@ -1538,7 +1538,9 @@ export function SheetPrintClient({
                                 ? "right-[1.2%] bottom-[4.5%]"
                                 : idTagPosition === "top-right"
                                   ? "top-[1.6%] right-[2%]"
-                                  : "right-[2%] bottom-[1.1%]"
+                                  : idTagPosition === "bottom-center"
+                                    ? "bottom-[0.8%] left-1/2 -translate-x-1/2"
+                                    : "right-[1.8%] bottom-[0.8%]"
                             )}
                             style={{
                               writingMode: idTagPosition === "edge" ? "vertical-rl" : undefined,
@@ -1550,7 +1552,7 @@ export function SheetPrintClient({
                                 d.id === "insta-neon-lens"
                                   ? "#f1f5f9"
                                   : d.matchedQrColor,
-                              opacity: idTagStyle === "faint" ? 0.17 : idTagStyle === "clear" ? 0.52 : 0.28,
+                              opacity: idTagStyle === "faint" ? 0.2 : idTagStyle === "clear" ? 0.58 : 0.35,
                             }}
                           >
                             {item.product.product_code}

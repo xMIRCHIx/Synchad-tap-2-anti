@@ -411,7 +411,7 @@ export function StandDesignsClient({
         drawH: outputPx,
         matchedDarkInk: design.matchedQrColor,
         style: "camouflage",
-        position: "edge",
+        position: "bottom-right",
       });
     }
 

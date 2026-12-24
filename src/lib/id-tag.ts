@@ -1,16 +1,16 @@
 export type IdTagStyle = "camouflage" | "faint" | "clear";
-export type IdTagPosition = "edge" | "top-right" | "bottom-right";
+export type IdTagPosition = "bottom-right" | "bottom-center" | "edge" | "top-right";
 
 const OPACITY_BY_STYLE: Record<IdTagStyle, number> = {
-  camouflage: 0.28,
-  faint: 0.17,
-  clear: 0.52,
+  camouflage: 0.35,
+  faint: 0.2,
+  clear: 0.58,
 };
 
 const SIZE_RATIO_BY_STYLE: Record<IdTagStyle, number> = {
-  camouflage: 0.0115, // ~1.15mm on a 4×4 in card — genuine micro serial mark
-  faint: 0.0105,
-  clear: 0.0145,
+  camouflage: 0.0125, // ~1.25mm on a 4×4 in card — subtle micro serial mark
+  faint: 0.011,
+  clear: 0.0155,
 };
 
 /**
@@ -86,9 +86,17 @@ export function drawMicroIdTag(params: {
     ctx.textAlign = "right";
     ctx.textBaseline = "top";
     ctx.fillText(text, tx, ty);
+  } else if (position === "bottom-center") {
+    const tx = drawX + drawW / 2;
+    const ty = drawY + drawH - Math.round(refSide * 0.008);
+    const color = sampleTagColor(ctx, tx, ty - fontSize, matchedDarkInk);
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(text, tx, ty);
   } else {
-    const tx = drawX + drawW - Math.round(refSide * 0.02);
-    const ty = drawY + drawH - Math.round(refSide * 0.011);
+    const tx = drawX + drawW - Math.round(refSide * 0.018);
+    const ty = drawY + drawH - Math.round(refSide * 0.008);
     const color = sampleTagColor(ctx, tx - fontSize * 2, ty - fontSize, matchedDarkInk);
     ctx.fillStyle = color;
     ctx.textAlign = "right";
@@ -106,7 +114,8 @@ export const ID_TAG_STYLES: { id: IdTagStyle; label: string }[] = [
 ];
 
 export const ID_TAG_POSITIONS: { id: IdTagPosition; label: string }[] = [
-  { id: "edge", label: "Side Edge (No Overlap)" },
+  { id: "bottom-right", label: "Bottom-Right (Under QR)" },
+  { id: "bottom-center", label: "Bottom Center" },
+  { id: "edge", label: "Side Edge (Vertical)" },
   { id: "top-right", label: "Top-Right Corner" },
-  { id: "bottom-right", label: "Bottom-Right Corner" },
 ];
