@@ -200,6 +200,7 @@ export function StandDesignsClient({
   // Product / batch filter & selection
   const [batchFilter, setBatchFilter] = React.useState(initialBatch);
   const [search, setSearch] = React.useState("");
+  const STORAGE_SELECTED_KEY = "tapsync-stand-designs-selected-v1";
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => {
     if (initialIdsParam) {
       return new Set(initialIdsParam.split(",").filter(Boolean));
@@ -210,7 +211,37 @@ export function StandDesignsClient({
     // Start empty so only products the user selects are included
     return new Set();
   });
+  const [selectionHydrated, setSelectionHydrated] = React.useState(false);
   const lastClickedIdxRef = React.useRef<number | null>(null);
+
+  // Restore last manual selection on mount (only when no explicit ?ids= or ?batch= param)
+  React.useEffect(() => {
+    if (!initialIdsParam && initialBatch === "all") {
+      try {
+        const raw = localStorage.getItem(STORAGE_SELECTED_KEY);
+        if (raw) {
+          const validIds = new Set(products.map((p) => p.id));
+          const arr = JSON.parse(raw) as unknown;
+          if (Array.isArray(arr)) {
+            setSelectedIds(new Set(arr.filter((id): id is string => typeof id === "string" && validIds.has(id))));
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setSelectionHydrated(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  React.useEffect(() => {
+    if (!selectionHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_SELECTED_KEY, JSON.stringify(Array.from(selectedIds)));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [selectionHydrated, selectedIds]);
   const [previewIndex, setPreviewIndex] = React.useState(0);
 
   // Live preview QR data URL

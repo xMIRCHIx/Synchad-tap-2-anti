@@ -2,15 +2,15 @@ export type IdTagStyle = "camouflage" | "faint" | "clear";
 export type IdTagPosition = "bottom-right" | "bottom-center" | "edge" | "top-right";
 
 const OPACITY_BY_STYLE: Record<IdTagStyle, number> = {
-  camouflage: 0.44,
-  faint: 0.26,
-  clear: 0.7,
+  camouflage: 0.55, // Prints crisply up close after ink absorption/lamination
+  faint: 0.38,
+  clear: 0.82,
 };
 
 const SIZE_RATIO_BY_STYLE: Record<IdTagStyle, number> = {
-  camouflage: 0.0145, // ~1.45mm on a 4×4 in card — subtle up close, crisp in print
-  faint: 0.0125,
-  clear: 0.0175,
+  camouflage: 0.015, // ~1.5mm on a 4×4 in card — discreet yet readable in real print
+  faint: 0.013,
+  clear: 0.018,
 };
 
 /**

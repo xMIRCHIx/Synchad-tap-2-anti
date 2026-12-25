@@ -52,6 +52,17 @@ import { buildQrLink, cn } from "@/lib/utils";
 import type { Batch, QrConfig, WorkspaceSettings } from "@/types/database";
 
 const STORAGE_ASSIGNMENTS_KEY = "tapsync-stand-design-assignments-v1";
+const STORAGE_SHEET_STATE_KEY = "tapsync-sheet-print-state-v1";
+const STORAGE_EXPORT_LOG_KEY = "tapsync-last-print-exports-v1";
+
+interface PrintExportLogEntry {
+  id: string;
+  at: string;
+  formatLabel: string;
+  sheetLabel: string;
+  cardLabel: string;
+  items: { productId: string; code: string; designId: string; designName: string }[];
+}
 
 function getDesignById(id: string | undefined): StandDesign {
   return STAND_DESIGNS.find((d) => d.id === id) ?? STAND_DESIGNS[0];
@@ -159,10 +170,112 @@ export function SheetPrintClient({
   // Product selection & filters
   const [batchFilter, setBatchFilter] = React.useState<string>("all");
   const [search, setSearch] = React.useState<string>("");
-  // Start empty (never auto-select all products) — user picks exact cards to print
+  // Start empty (never auto-select all products) — automatically restored from last session below
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
+  const [stateHydrated, setStateHydrated] = React.useState(false);
+  const [exportLog, setExportLog] = React.useState<PrintExportLogEntry[]>([]);
   const lastClickedIdxRef = React.useRef<number | null>(null);
   const [currentSheetIdx, setCurrentSheetIdx] = React.useState<number>(0);
+
+  // Restore last Sheet Print selection, settings & export history on mount (never lose track!)
+  React.useEffect(() => {
+    const validIds = new Set(products.map((p) => p.id));
+    try {
+      const rawState = localStorage.getItem(STORAGE_SHEET_STATE_KEY);
+      if (rawState) {
+        const s = JSON.parse(rawState) as Record<string, unknown>;
+        if (Array.isArray(s.selectedIds)) {
+          setSelectedIds(new Set(s.selectedIds.filter((id): id is string => typeof id === "string" && validIds.has(id))));
+        }
+        if (typeof s.sheetPresetId === "string") setSheetPresetId(s.sheetPresetId);
+        if (s.orientation === "portrait" || s.orientation === "landscape") setOrientation(s.orientation);
+        if (typeof s.cardPresetId === "string") setCardPresetId(s.cardPresetId);
+        if (typeof s.gapMm === "number") setGapMm(s.gapMm);
+        if (typeof s.marginMm === "number") setMarginMm(s.marginMm);
+        if (s.align === "top-left" || s.align === "center") setAlign(s.align);
+        if (typeof s.copiesPerProduct === "number") setCopiesPerProduct(s.copiesPerProduct);
+        if (typeof s.showCutLines === "boolean") setShowCutLines(s.showCutLines);
+        if (s.cutMode === "edge" || s.cutMode === "gap") setCutMode(s.cutMode);
+        if (typeof s.showCodeTag === "boolean") setShowCodeTag(s.showCodeTag);
+        if (s.idTagStyle === "camouflage" || s.idTagStyle === "faint" || s.idTagStyle === "clear") setIdTagStyle(s.idTagStyle);
+        if (
+          s.idTagPosition === "bottom-right" ||
+          s.idTagPosition === "bottom-center" ||
+          s.idTagPosition === "edge" ||
+          s.idTagPosition === "top-right"
+        ) {
+          setIdTagPosition(s.idTagPosition);
+        }
+        if (s.qrColorMode === "match" || s.qrColorMode === "black") setQrColorMode(s.qrColorMode);
+        if (typeof s.innerPaddingPct === "number") setInnerPaddingPct(s.innerPaddingPct);
+        if (typeof s.defaultDesignId === "string") setDefaultDesignId(s.defaultDesignId);
+        if (s.exportFormat === "png" || s.exportFormat === "jpeg") setExportFormat(s.exportFormat);
+        if (typeof s.exportDpi === "number") setExportDpi(s.exportDpi);
+      }
+      const rawLog = localStorage.getItem(STORAGE_EXPORT_LOG_KEY);
+      if (rawLog) {
+        const parsed = JSON.parse(rawLog) as PrintExportLogEntry[];
+        if (Array.isArray(parsed)) setExportLog(parsed);
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setStateHydrated(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-save Sheet Print selection & settings whenever changed
+  React.useEffect(() => {
+    if (!stateHydrated) return;
+    try {
+      localStorage.setItem(
+        STORAGE_SHEET_STATE_KEY,
+        JSON.stringify({
+          selectedIds: Array.from(selectedIds),
+          sheetPresetId,
+          orientation,
+          cardPresetId,
+          gapMm,
+          marginMm,
+          align,
+          copiesPerProduct,
+          showCutLines,
+          cutMode,
+          showCodeTag,
+          idTagStyle,
+          idTagPosition,
+          qrColorMode,
+          innerPaddingPct,
+          defaultDesignId,
+          exportFormat,
+          exportDpi,
+        })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [
+    stateHydrated,
+    selectedIds,
+    sheetPresetId,
+    orientation,
+    cardPresetId,
+    gapMm,
+    marginMm,
+    align,
+    copiesPerProduct,
+    showCutLines,
+    cutMode,
+    showCodeTag,
+    idTagStyle,
+    idTagPosition,
+    qrColorMode,
+    innerPaddingPct,
+    defaultDesignId,
+    exportFormat,
+    exportDpi,
+  ]);
 
   const [exportState, setExportState] = React.useState<{
     active: boolean;
@@ -710,6 +823,7 @@ export function SheetPrintClient({
       a.download = `tapsync-collage-${sheetPresetId}-${sheets.length}sheets-${queue.length}cards.pdf`;
       a.click();
       URL.revokeObjectURL(url);
+      recordExport(`PDF (${sheets.length} sheet${sheets.length === 1 ? "" : "s"})`);
       toast.success(`Downloaded ${sheets.length}-sheet PDF (${queue.length} cards · 100% scale)!`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "PDF export failed");
@@ -741,6 +855,7 @@ export function SheetPrintClient({
         a.download = `tapsync-sheet-1-${sheetPresetId}-${exportDpi}dpi.${ext}`;
         a.click();
         URL.revokeObjectURL(url);
+        recordExport(`Sheet ${ext.toUpperCase()} (1 sheet)`);
         toast.success(`Downloaded sheet ${ext.toUpperCase()} (${canvas.width}×${canvas.height}px)`);
       } else {
         const zip = new JSZip();
@@ -762,6 +877,7 @@ export function SheetPrintClient({
         a.download = `tapsync-collage-sheets-${sheets.length}-${ext}.zip`;
         a.click();
         URL.revokeObjectURL(url);
+        recordExport(`${ext.toUpperCase()} ZIP (${sheets.length} sheets)`);
         toast.success(`Downloaded ZIP with ${sheets.length} high-res ${ext.toUpperCase()} sheets!`);
       }
     } catch (err) {
@@ -833,6 +949,7 @@ export function SheetPrintClient({
 </body>
 </html>`);
       win.document.close();
+      recordExport(`Direct Print (${sheets.length} sheet${sheets.length === 1 ? "" : "s"})`);
       toast.success("Print dialog opening — choose Scale: 100% (Actual Size)!");
     } catch (err) {
       win.close();
@@ -840,6 +957,55 @@ export function SheetPrintClient({
     } finally {
       setExportState({ active: false, label: "", current: 0, total: 0 });
     }
+  }
+
+  function recordExport(formatLabel: string) {
+    const entry: PrintExportLogEntry = {
+      id: `${Date.now()}`,
+      at: new Date().toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+      formatLabel,
+      sheetLabel: `${sheetPresetId.toUpperCase()} ${orientation}`,
+      cardLabel: `${(layout.cardWmm / MM_PER_INCH).toFixed(1)}×${(layout.cardHmm / MM_PER_INCH).toFixed(1)} in`,
+      items: selectedProducts.map((p) => {
+        const d = getDesignForProduct(p);
+        return { productId: p.id, code: p.product_code, designId: d.id, designName: d.name };
+      }),
+    };
+    setExportLog((prev) => {
+      const next = [entry, ...prev].slice(0, 10);
+      try {
+        localStorage.setItem(STORAGE_EXPORT_LOG_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+  }
+
+  function restoreExportEntry(entry: PrintExportLogEntry) {
+    const validIds = new Set(products.map((p) => p.id));
+    const nextSel = new Set<string>();
+    const nextAssign = { ...assignments };
+    for (const item of entry.items) {
+      if (validIds.has(item.productId)) {
+        nextSel.add(item.productId);
+        nextAssign[item.productId] = item.designId;
+      }
+    }
+    setSelectedIds(nextSel);
+    setAssignments(nextAssign);
+    try {
+      localStorage.setItem(STORAGE_ASSIGNMENTS_KEY, JSON.stringify(nextAssign));
+    } catch {
+      // Ignore quota errors
+    }
+    setCurrentSheetIdx(0);
+    toast.success(`Restored ${nextSel.size} cards & exact designs from ${entry.at}!`);
   }
 
   function toggleProduct(id: string, visibleIdx: number, shiftKey: boolean) {
@@ -1407,6 +1573,76 @@ export function SheetPrintClient({
               </div>
             )}
           </Card>
+
+          {/* Last Exported History (remembers which cards & designs were printed) */}
+          {exportLog.length > 0 && (
+            <Card className="p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Last Exported ({exportLog.length})
+                  </h2>
+                  <p className="text-[11px] text-muted">
+                    Saved automatically — never forget what was sent to print.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportLog([]);
+                    try {
+                      localStorage.removeItem(STORAGE_EXPORT_LOG_KEY);
+                    } catch {
+                      // Ignore
+                    }
+                  }}
+                  className="cursor-pointer text-[11px] font-medium text-muted hover:text-rose-500"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className="max-h-[220px] space-y-2 overflow-y-auto pr-1">
+                {exportLog.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-xl border border-border bg-surface-muted/30 p-2.5 text-xs space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-foreground">{entry.formatLabel}</span>
+                        <span className="ml-1.5 text-[10px] text-muted">
+                          {entry.cardLabel} · {entry.sheetLabel}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => restoreExportEntry(entry)}
+                        className="shrink-0 cursor-pointer rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent hover:opacity-90"
+                      >
+                        Re-select
+                      </button>
+                    </div>
+                    <div className="text-[10px] text-muted">{entry.at} · {entry.items.length} card{entry.items.length === 1 ? "" : "s"}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {entry.items.slice(0, 12).map((it) => (
+                        <span
+                          key={`${entry.id}-${it.productId}`}
+                          className="rounded bg-surface px-1.5 py-0.5 font-mono text-[9.5px] text-foreground/85 border border-border/70"
+                        >
+                          {it.code}: {it.designName.split(" ").slice(0, 2).join(" ")}
+                        </span>
+                      ))}
+                      {entry.items.length > 12 && (
+                        <span className="rounded bg-surface px-1.5 py-0.5 text-[9.5px] text-muted border border-border/70">
+                          +{entry.items.length - 12} more
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
 
         {/* RIGHT: Live Paper Sheet Preview */}
@@ -1680,7 +1916,7 @@ export function SheetPrintClient({
                         {showCodeTag && (
                           <span
                             className={cn(
-                              "pointer-events-none absolute font-mono text-[5px] font-semibold leading-none tracking-tight sm:text-[6px]",
+                              "pointer-events-none absolute font-mono text-[5.5px] font-semibold leading-none tracking-tight sm:text-[6.5px]",
                               idTagPosition === "edge"
                                 ? "right-[1.2%] bottom-[4.5%]"
                                 : idTagPosition === "top-right"
@@ -1699,7 +1935,7 @@ export function SheetPrintClient({
                                 d.id === "insta-neon-lens"
                                   ? "#f1f5f9"
                                   : d.matchedQrColor,
-                              opacity: idTagStyle === "faint" ? 0.26 : idTagStyle === "clear" ? 0.7 : 0.44,
+                              opacity: idTagStyle === "faint" ? 0.38 : idTagStyle === "clear" ? 0.82 : 0.55,
                             }}
                           >
                             {item.product.product_code}
