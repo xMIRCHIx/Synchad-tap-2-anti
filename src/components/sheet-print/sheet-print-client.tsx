@@ -145,7 +145,7 @@ export function SheetPrintClient({
 
   // Cut lines & card rendering options
   const [showCutLines, setShowCutLines] = React.useState<boolean>(true);
-  const [cutMode, setCutMode] = React.useState<"edge" | "gap">("edge");
+  const [cutMode, setCutMode] = React.useState<"edge" | "gap">("gap");
   const [showCodeTag, setShowCodeTag] = React.useState<boolean>(true);
   const [idTagStyle, setIdTagStyle] = React.useState<IdTagStyle>("camouflage");
   const [idTagPosition, setIdTagPosition] = React.useState<IdTagPosition>("bottom-right");
