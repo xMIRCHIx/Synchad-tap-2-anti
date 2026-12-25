@@ -207,8 +207,10 @@ export function StandDesignsClient({
     if (initialBatch !== "all") {
       return new Set(products.filter((p) => p.batch_id === initialBatch).map((p) => p.id));
     }
-    return new Set(products.slice(0, Math.min(20, products.length)).map((p) => p.id));
+    // Start empty so only products the user selects are included
+    return new Set();
   });
+  const lastClickedIdxRef = React.useRef<number | null>(null);
   const [previewIndex, setPreviewIndex] = React.useState(0);
 
   // Live preview QR data URL
@@ -1240,13 +1242,17 @@ export function StandDesignsClient({
             </Button>
           </div>
 
-          <div className="max-h-[400px] flex-1 space-y-1.5 overflow-y-auto pr-1">
+          <p className="text-[10px] text-muted">
+            Tip: Hold <kbd className="rounded border border-border bg-surface-muted px-1 font-mono text-[9px]">Shift</kbd> + click to tick/untick a range.
+          </p>
+
+          <div className="max-h-[400px] flex-1 space-y-1.5 overflow-y-auto pr-1 select-none">
             {visibleProducts.length === 0 ? (
               <p className="py-8 text-center text-xs text-muted">
                 No products found.
               </p>
             ) : (
-              visibleProducts.map((p) => {
+              visibleProducts.map((p, idx) => {
                 const checked = selectedIds.has(p.id);
                 const assigned = getDesignForProduct(p);
                 const isPreviewing = previewProduct?.id === p.id;
@@ -1267,13 +1273,26 @@ export function StandDesignsClient({
                     <button
                       type="button"
                       aria-label={`Select ${p.product_code}`}
-                      onClick={() => {
+                      onClick={(e) => {
                         setSelectedIds((prev) => {
                           const next = new Set(prev);
-                          if (next.has(p.id)) next.delete(p.id);
-                          else next.add(p.id);
+                          const willCheck = !prev.has(p.id);
+                          if (e.shiftKey && lastClickedIdxRef.current !== null) {
+                            const start = Math.min(lastClickedIdxRef.current, idx);
+                            const end = Math.max(lastClickedIdxRef.current, idx);
+                            for (let i = start; i <= end; i++) {
+                              const item = visibleProducts[i];
+                              if (!item) continue;
+                              if (willCheck) next.add(item.id);
+                              else next.delete(item.id);
+                            }
+                          } else {
+                            if (willCheck) next.add(p.id);
+                            else next.delete(p.id);
+                          }
                           return next;
                         });
+                        lastClickedIdxRef.current = idx;
                       }}
                       className={cn(
                         "flex h-4.5 w-4.5 shrink-0 cursor-pointer items-center justify-center rounded border",

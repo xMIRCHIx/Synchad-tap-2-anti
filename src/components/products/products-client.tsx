@@ -104,6 +104,7 @@ export function ProductsClient({
   const [sortBy, setSortBy] = React.useState<"code" | "created" | "name" | "scans" | "price">("code");
   const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc");
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const lastClickedIdxRef = React.useRef<number | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [qrBusy, setQrBusy] = React.useState(false);
@@ -177,13 +178,26 @@ export function ProductsClient({
     else setSelected(new Set(filtered.map((p) => p.id)));
   }
 
-  function toggleOne(id: string) {
+  function toggleOne(id: string, visibleIdx?: number, shiftKey = false) {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const willCheck = !prev.has(id);
+      if (shiftKey && visibleIdx !== undefined && lastClickedIdxRef.current !== null) {
+        const start = Math.min(lastClickedIdxRef.current, visibleIdx);
+        const end = Math.max(lastClickedIdxRef.current, visibleIdx);
+        for (let i = start; i <= end; i++) {
+          const item = filtered[i];
+          if (!item) continue;
+          if (willCheck) next.add(item.id);
+          else next.delete(item.id);
+        }
+      } else {
+        if (willCheck) next.add(id);
+        else next.delete(id);
+      }
       return next;
     });
+    if (visibleIdx !== undefined) lastClickedIdxRef.current = visibleIdx;
   }
 
   async function handleToggleStatus(product: Product) {
@@ -639,9 +653,13 @@ export function ProductsClient({
                     <input
                       type="checkbox"
                       checked={selected.has(p.id)}
-                      onChange={() => toggleOne(p.id)}
+                      onChange={() => {}}
+                      onClick={(e) => {
+                        const idx = filtered.findIndex((item) => item.id === p.id);
+                        toggleOne(p.id, idx, e.shiftKey);
+                      }}
                       aria-label={`Select ${p.product_code}`}
-                      className="mt-1 h-4 w-4 shrink-0 rounded border-border accent-accent"
+                      className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-accent"
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -858,9 +876,13 @@ export function ProductsClient({
                         <input
                           type="checkbox"
                           checked={selected.has(p.id)}
-                          onChange={() => toggleOne(p.id)}
+                          onChange={() => {}}
+                          onClick={(e) => {
+                            const idx = filtered.findIndex((item) => item.id === p.id);
+                            toggleOne(p.id, idx, e.shiftKey);
+                          }}
                           aria-label={`Select ${p.product_code}`}
-                          className="h-4 w-4 rounded border-border accent-accent"
+                          className="h-4 w-4 cursor-pointer rounded border-border accent-accent"
                         />
                       </td>
                       <td className="px-3 py-3">

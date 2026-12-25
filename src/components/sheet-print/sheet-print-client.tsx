@@ -145,6 +145,7 @@ export function SheetPrintClient({
 
   // Cut lines & card rendering options
   const [showCutLines, setShowCutLines] = React.useState<boolean>(true);
+  const [cutMode, setCutMode] = React.useState<"edge" | "gap">("edge");
   const [showCodeTag, setShowCodeTag] = React.useState<boolean>(true);
   const [idTagStyle, setIdTagStyle] = React.useState<IdTagStyle>("camouflage");
   const [idTagPosition, setIdTagPosition] = React.useState<IdTagPosition>("bottom-right");
@@ -158,9 +159,9 @@ export function SheetPrintClient({
   // Product selection & filters
   const [batchFilter, setBatchFilter] = React.useState<string>("all");
   const [search, setSearch] = React.useState<string>("");
-  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(
-    () => new Set(products.map((p) => p.id))
-  );
+  // Start empty (never auto-select all products) — user picks exact cards to print
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
+  const lastClickedIdxRef = React.useRef<number | null>(null);
   const [currentSheetIdx, setCurrentSheetIdx] = React.useState<number>(0);
 
   const [exportState, setExportState] = React.useState<{
@@ -463,40 +464,67 @@ export function SheetPrintClient({
     const cardPxW = Math.round(layout.cardWmm * pxPerMm);
     const cardPxH = Math.round(layout.cardHmm * pxPerMm);
 
-    // Draw cut guide lines cleanly along the middle of each gap
+    // Draw cut guide lines (exact card edges = true 4×4 edge-to-edge, or center of gap)
     if (showCutLines && pageItems.length > 0) {
       ctx.save();
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = Math.max(1, Math.round(pxPerMm * 0.18));
+      ctx.strokeStyle = cutMode === "edge" ? "#94a3b8" : "#cbd5e1";
+      ctx.lineWidth = Math.max(1, Math.round(pxPerMm * 0.16));
       ctx.setLineDash([Math.max(4, Math.round(pxPerMm * 1.4)), Math.max(3, Math.round(pxPerMm * 1.1))]);
 
-      // Vertical cut lines
-      for (let c = 0; c <= layout.cols; c++) {
-        const xMm =
-          c === 0
-            ? Math.max(0, layout.offsetXmm - layout.gapMm / 2)
-            : c === layout.cols
-              ? Math.min(layout.sheetWmm, layout.offsetXmm + layout.gridWmm + layout.gapMm / 2)
-              : layout.offsetXmm + c * layout.cardWmm + (c - 0.5) * layout.gapMm;
-        const x = Math.round(xMm * pxPerMm);
-        ctx.beginPath();
-        ctx.moveTo(x, Math.max(0, Math.round((layout.offsetYmm - Math.min(4, layout.marginMm)) * pxPerMm)));
-        ctx.lineTo(x, Math.min(H, Math.round((layout.offsetYmm + layout.gridHmm + Math.min(4, layout.marginMm)) * pxPerMm)));
-        ctx.stroke();
-      }
-      // Horizontal cut lines
-      for (let r = 0; r <= layout.rows; r++) {
-        const yMm =
-          r === 0
-            ? Math.max(0, layout.offsetYmm - layout.gapMm / 2)
-            : r === layout.rows
-              ? Math.min(layout.sheetHmm, layout.offsetYmm + layout.gridHmm + layout.gapMm / 2)
-              : layout.offsetYmm + r * layout.cardHmm + (r - 0.5) * layout.gapMm;
-        const y = Math.round(yMm * pxPerMm);
-        ctx.beginPath();
-        ctx.moveTo(Math.max(0, Math.round((layout.offsetXmm - Math.min(4, layout.marginMm)) * pxPerMm)), y);
-        ctx.lineTo(Math.min(W, Math.round((layout.offsetXmm + layout.gridWmm + Math.min(4, layout.marginMm)) * pxPerMm)), y);
-        ctx.stroke();
+      const yTop = Math.max(0, Math.round((layout.offsetYmm - Math.min(4, layout.marginMm)) * pxPerMm));
+      const yBot = Math.min(H, Math.round((layout.offsetYmm + layout.gridHmm + Math.min(4, layout.marginMm)) * pxPerMm));
+      const xLeft = Math.max(0, Math.round((layout.offsetXmm - Math.min(4, layout.marginMm)) * pxPerMm));
+      const xRight = Math.min(W, Math.round((layout.offsetXmm + layout.gridWmm + Math.min(4, layout.marginMm)) * pxPerMm));
+
+      if (cutMode === "edge") {
+        const xEdges = new Set<number>();
+        const yEdges = new Set<number>();
+        for (let i = 0; i < pageItems.length && i < slots.length; i++) {
+          const sl = slots[i];
+          xEdges.add(Math.round(sl.xMm * pxPerMm));
+          xEdges.add(Math.round((sl.xMm + sl.wMm) * pxPerMm));
+          yEdges.add(Math.round(sl.yMm * pxPerMm));
+          yEdges.add(Math.round((sl.yMm + sl.hMm) * pxPerMm));
+        }
+        xEdges.forEach((x) => {
+          ctx.beginPath();
+          ctx.moveTo(x, yTop);
+          ctx.lineTo(x, yBot);
+          ctx.stroke();
+        });
+        yEdges.forEach((y) => {
+          ctx.beginPath();
+          ctx.moveTo(xLeft, y);
+          ctx.lineTo(xRight, y);
+          ctx.stroke();
+        });
+      } else {
+        for (let c = 0; c <= layout.cols; c++) {
+          const xMm =
+            c === 0
+              ? Math.max(0, layout.offsetXmm - layout.gapMm / 2)
+              : c === layout.cols
+                ? Math.min(layout.sheetWmm, layout.offsetXmm + layout.gridWmm + layout.gapMm / 2)
+                : layout.offsetXmm + c * layout.cardWmm + (c - 0.5) * layout.gapMm;
+          const x = Math.round(xMm * pxPerMm);
+          ctx.beginPath();
+          ctx.moveTo(x, yTop);
+          ctx.lineTo(x, yBot);
+          ctx.stroke();
+        }
+        for (let r = 0; r <= layout.rows; r++) {
+          const yMm =
+            r === 0
+              ? Math.max(0, layout.offsetYmm - layout.gapMm / 2)
+              : r === layout.rows
+                ? Math.min(layout.sheetHmm, layout.offsetYmm + layout.gridHmm + layout.gapMm / 2)
+                : layout.offsetYmm + r * layout.cardHmm + (r - 0.5) * layout.gapMm;
+          const y = Math.round(yMm * pxPerMm);
+          ctx.beginPath();
+          ctx.moveTo(xLeft, y);
+          ctx.lineTo(xRight, y);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -564,44 +592,74 @@ export function SheetPrintClient({
 
         // Vector hairline cut lines (razor-sharp at any printer DPI!)
         if (showCutLines && pageItems.length > 0) {
-          const lineColor = rgb(0.75, 0.78, 0.82);
+          const lineColor = cutMode === "edge" ? rgb(0.58, 0.62, 0.68) : rgb(0.75, 0.78, 0.82);
           const pad = Math.min(4, Math.max(0.5, layout.marginMm));
           const yTopPt = pageHpt - Math.max(0, layout.offsetYmm - pad) * PT_PER_MM;
           const yBotPt = pageHpt - Math.min(layout.sheetHmm, layout.offsetYmm + layout.gridHmm + pad) * PT_PER_MM;
           const xLeftPt = Math.max(0, layout.offsetXmm - pad) * PT_PER_MM;
           const xRightPt = Math.min(layout.sheetWmm, layout.offsetXmm + layout.gridWmm + pad) * PT_PER_MM;
 
-          for (let c = 0; c <= layout.cols; c++) {
-            const xMm =
-              c === 0
-                ? Math.max(0, layout.offsetXmm - layout.gapMm / 2)
-                : c === layout.cols
-                  ? Math.min(layout.sheetWmm, layout.offsetXmm + layout.gridWmm + layout.gapMm / 2)
-                  : layout.offsetXmm + c * layout.cardWmm + (c - 0.5) * layout.gapMm;
-            const x = xMm * PT_PER_MM;
-            page.drawLine({
-              start: { x, y: yTopPt },
-              end: { x, y: yBotPt },
-              thickness: 0.35,
-              color: lineColor,
-              dashArray: [3, 3],
+          if (cutMode === "edge") {
+            const xEdgePts = new Set<number>();
+            const yEdgePts = new Set<number>();
+            for (let i = 0; i < pageItems.length && i < slots.length; i++) {
+              const sl = slots[i];
+              xEdgePts.add(Number((sl.xMm * PT_PER_MM).toFixed(2)));
+              xEdgePts.add(Number(((sl.xMm + sl.wMm) * PT_PER_MM).toFixed(2)));
+              yEdgePts.add(Number((pageHpt - sl.yMm * PT_PER_MM).toFixed(2)));
+              yEdgePts.add(Number((pageHpt - (sl.yMm + sl.hMm) * PT_PER_MM).toFixed(2)));
+            }
+            xEdgePts.forEach((x) => {
+              page.drawLine({
+                start: { x, y: yTopPt },
+                end: { x, y: yBotPt },
+                thickness: 0.35,
+                color: lineColor,
+                dashArray: [2.5, 2.5],
+              });
             });
-          }
-          for (let r = 0; r <= layout.rows; r++) {
-            const yMm =
-              r === 0
-                ? Math.max(0, layout.offsetYmm - layout.gapMm / 2)
-                : r === layout.rows
-                  ? Math.min(layout.sheetHmm, layout.offsetYmm + layout.gridHmm + layout.gapMm / 2)
-                  : layout.offsetYmm + r * layout.cardHmm + (r - 0.5) * layout.gapMm;
-            const y = pageHpt - yMm * PT_PER_MM;
-            page.drawLine({
-              start: { x: xLeftPt, y },
-              end: { x: xRightPt, y },
-              thickness: 0.35,
-              color: lineColor,
-              dashArray: [3, 3],
+            yEdgePts.forEach((y) => {
+              page.drawLine({
+                start: { x: xLeftPt, y },
+                end: { x: xRightPt, y },
+                thickness: 0.35,
+                color: lineColor,
+                dashArray: [2.5, 2.5],
+              });
             });
+          } else {
+            for (let c = 0; c <= layout.cols; c++) {
+              const xMm =
+                c === 0
+                  ? Math.max(0, layout.offsetXmm - layout.gapMm / 2)
+                  : c === layout.cols
+                    ? Math.min(layout.sheetWmm, layout.offsetXmm + layout.gridWmm + layout.gapMm / 2)
+                    : layout.offsetXmm + c * layout.cardWmm + (c - 0.5) * layout.gapMm;
+              const x = xMm * PT_PER_MM;
+              page.drawLine({
+                start: { x, y: yTopPt },
+                end: { x, y: yBotPt },
+                thickness: 0.35,
+                color: lineColor,
+                dashArray: [3, 3],
+              });
+            }
+            for (let r = 0; r <= layout.rows; r++) {
+              const yMm =
+                r === 0
+                  ? Math.max(0, layout.offsetYmm - layout.gapMm / 2)
+                  : r === layout.rows
+                    ? Math.min(layout.sheetHmm, layout.offsetYmm + layout.gridHmm + layout.gapMm / 2)
+                    : layout.offsetYmm + r * layout.cardHmm + (r - 0.5) * layout.gapMm;
+              const y = pageHpt - yMm * PT_PER_MM;
+              page.drawLine({
+                start: { x: xLeftPt, y },
+                end: { x: xRightPt, y },
+                thickness: 0.35,
+                color: lineColor,
+                dashArray: [3, 3],
+              });
+            }
           }
         }
 
@@ -784,13 +842,26 @@ export function SheetPrintClient({
     }
   }
 
-  function toggleProduct(id: string) {
+  function toggleProduct(id: string, visibleIdx: number, shiftKey: boolean) {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const willCheck = !prev.has(id);
+      if (shiftKey && lastClickedIdxRef.current !== null) {
+        const start = Math.min(lastClickedIdxRef.current, visibleIdx);
+        const end = Math.max(lastClickedIdxRef.current, visibleIdx);
+        for (let i = start; i <= end; i++) {
+          const item = visibleProducts[i];
+          if (!item) continue;
+          if (willCheck) next.add(item.id);
+          else next.delete(item.id);
+        }
+      } else {
+        if (willCheck) next.add(id);
+        else next.delete(id);
+      }
       return next;
     });
+    lastClickedIdxRef.current = visibleIdx;
   }
 
   function selectAllVisible() {
@@ -1101,9 +1172,37 @@ export function SheetPrintClient({
             {/* Quick Cut & QR Options */}
             <div className="space-y-2.5 border-t border-border pt-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-foreground">Cut guide lines in gap</span>
+                <span className="text-xs text-foreground">Cut guide lines</span>
                 <Switch checked={showCutLines} onCheckedChange={setShowCutLines} label="Cut guide lines" />
               </div>
+              {showCutLines && (
+                <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-border/70 bg-surface-muted/35 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setCutMode("edge")}
+                    className={cn(
+                      "cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                      cutMode === "edge"
+                        ? "bg-foreground text-background shadow-sm"
+                        : "text-muted hover:text-foreground"
+                    )}
+                  >
+                    Exact Card Edge (True Size)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCutMode("gap")}
+                    className={cn(
+                      "cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                      cutMode === "gap"
+                        ? "bg-foreground text-background shadow-sm"
+                        : "text-muted hover:text-foreground"
+                    )}
+                  >
+                    Center of Gap
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-xs text-foreground">Micro ID tag (camouflaged serial)</span>
                 <Switch checked={showCodeTag} onCheckedChange={setShowCodeTag} label="Show product ID tag" />
@@ -1228,20 +1327,25 @@ export function SheetPrintClient({
               </Select>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px]">
-              <span className="text-muted shrink-0">Default design:</span>
-              <Select
-                value={defaultDesignId}
-                onChange={(e) => setDefaultDesignId(e.target.value)}
-                className="h-7 text-[11px]"
-              >
-                {STAND_DESIGNS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.platform === "google_review" ? "Google" : d.platform === "instagram" ? "Insta" : "WA"})
-                  </option>
-                ))}
-              </Select>
+            <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="text-muted shrink-0">Default design:</span>
+                <Select
+                  value={defaultDesignId}
+                  onChange={(e) => setDefaultDesignId(e.target.value)}
+                  className="h-7 text-[11px]"
+                >
+                  {STAND_DESIGNS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.platform === "google_review" ? "Google" : d.platform === "instagram" ? "Insta" : "WA"})
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
+            <p className="text-[10px] text-muted">
+              Tip: Hold <kbd className="rounded border border-border bg-surface-muted px-1 font-mono text-[9px]">Shift</kbd> + click to tick/untick a range.
+            </p>
 
             {visibleProducts.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted">
@@ -1251,8 +1355,8 @@ export function SheetPrintClient({
                 </Link>
               </div>
             ) : (
-              <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
-                {visibleProducts.map((p) => {
+              <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1 select-none">
+                {visibleProducts.map((p, idx) => {
                   const checked = selectedIds.has(p.id);
                   const d = getDesignForProduct(p);
                   return (
@@ -1268,7 +1372,8 @@ export function SheetPrintClient({
                       <input
                         type="checkbox"
                         checked={checked}
-                        onChange={() => toggleProduct(p.id)}
+                        onChange={() => {}}
+                        onClick={(e) => toggleProduct(p.id, idx, e.shiftKey)}
                         className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
                       />
                       <img
@@ -1434,8 +1539,49 @@ export function SheetPrintClient({
                     />
                   )}
 
-                  {/* Cut guide lines preview in gaps */}
+                  {/* Cut guide lines preview (exact card edge OR center of gap) */}
+                  {showCutLines && cutMode === "edge" && (
+                    <>
+                      {Array.from(
+                        new Set(
+                          slots.flatMap((sl) => [
+                            Number(sl.xMm.toFixed(2)),
+                            Number((sl.xMm + sl.wMm).toFixed(2)),
+                          ])
+                        )
+                      ).map((xMm) => (
+                        <div
+                          key={`ve-${xMm}`}
+                          className="pointer-events-none absolute border-l border-dashed border-slate-400/80"
+                          style={{
+                            left: `${(xMm / layout.sheetWmm) * 100}%`,
+                            top: `${(Math.max(0, layout.offsetYmm - 2) / layout.sheetHmm) * 100}%`,
+                            height: `${(Math.min(layout.sheetHmm, layout.gridHmm + 4) / layout.sheetHmm) * 100}%`,
+                          }}
+                        />
+                      ))}
+                      {Array.from(
+                        new Set(
+                          slots.flatMap((sl) => [
+                            Number(sl.yMm.toFixed(2)),
+                            Number((sl.yMm + sl.hMm).toFixed(2)),
+                          ])
+                        )
+                      ).map((yMm) => (
+                        <div
+                          key={`he-${yMm}`}
+                          className="pointer-events-none absolute border-t border-dashed border-slate-400/80"
+                          style={{
+                            top: `${(yMm / layout.sheetHmm) * 100}%`,
+                            left: `${(Math.max(0, layout.offsetXmm - 2) / layout.sheetWmm) * 100}%`,
+                            width: `${(Math.min(layout.sheetWmm, layout.gridWmm + 4) / layout.sheetWmm) * 100}%`,
+                          }}
+                        />
+                      ))}
+                    </>
+                  )}
                   {showCutLines &&
+                    cutMode === "gap" &&
                     Array.from({ length: layout.cols + 1 }).map((_, c) => {
                       const xMm =
                         c === 0
@@ -1456,6 +1602,7 @@ export function SheetPrintClient({
                       );
                     })}
                   {showCutLines &&
+                    cutMode === "gap" &&
                     Array.from({ length: layout.rows + 1 }).map((_, r) => {
                       const yMm =
                         r === 0
