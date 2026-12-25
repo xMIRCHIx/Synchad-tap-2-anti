@@ -2,15 +2,15 @@ export type IdTagStyle = "camouflage" | "faint" | "clear";
 export type IdTagPosition = "bottom-right" | "bottom-center" | "edge" | "top-right";
 
 const OPACITY_BY_STYLE: Record<IdTagStyle, number> = {
-  camouflage: 0.35,
-  faint: 0.2,
-  clear: 0.58,
+  camouflage: 0.44,
+  faint: 0.26,
+  clear: 0.7,
 };
 
 const SIZE_RATIO_BY_STYLE: Record<IdTagStyle, number> = {
-  camouflage: 0.0125, // ~1.25mm on a 4×4 in card — subtle micro serial mark
-  faint: 0.011,
-  clear: 0.0155,
+  camouflage: 0.0145, // ~1.45mm on a 4×4 in card — subtle up close, crisp in print
+  faint: 0.0125,
+  clear: 0.0175,
 };
 
 /**
@@ -64,7 +64,7 @@ export function drawMicroIdTag(params: {
   const alpha = OPACITY_BY_STYLE[style];
 
   ctx.save();
-  ctx.font = `500 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+  ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
   ctx.globalAlpha = alpha;
 
   if (position === "edge") {

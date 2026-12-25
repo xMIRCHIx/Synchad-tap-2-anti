@@ -1680,7 +1680,7 @@ export function SheetPrintClient({
                         {showCodeTag && (
                           <span
                             className={cn(
-                              "pointer-events-none absolute font-mono text-[4.5px] font-medium leading-none tracking-tight sm:text-[5.5px]",
+                              "pointer-events-none absolute font-mono text-[5px] font-semibold leading-none tracking-tight sm:text-[6px]",
                               idTagPosition === "edge"
                                 ? "right-[1.2%] bottom-[4.5%]"
                                 : idTagPosition === "top-right"
@@ -1699,7 +1699,7 @@ export function SheetPrintClient({
                                 d.id === "insta-neon-lens"
                                   ? "#f1f5f9"
                                   : d.matchedQrColor,
-                              opacity: idTagStyle === "faint" ? 0.2 : idTagStyle === "clear" ? 0.58 : 0.35,
+                              opacity: idTagStyle === "faint" ? 0.26 : idTagStyle === "clear" ? 0.7 : 0.44,
                             }}
                           >
                             {item.product.product_code}
