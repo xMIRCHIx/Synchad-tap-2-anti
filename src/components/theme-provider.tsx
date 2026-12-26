@@ -10,12 +10,12 @@ export const ACCENT_THEMES: {
   label: string;
   swatch: string;
 }[] = [
-  { id: "teal", label: "Teal", swatch: "#0f766e" },
-  { id: "blue", label: "Sapphire", swatch: "#2563eb" },
-  { id: "emerald", label: "Emerald", swatch: "#059669" },
-  { id: "amber", label: "Amber", swatch: "#d97706" },
-  { id: "rose", label: "Rose", swatch: "#e11d48" },
-  { id: "slate", label: "Monochrome", swatch: "#0f172a" },
+  { id: "teal", label: "Sage", swatch: "#4a6b5d" },
+  { id: "blue", label: "Dusty Blue", swatch: "#4b6584" },
+  { id: "emerald", label: "Olive Moss", swatch: "#5e724a" },
+  { id: "amber", label: "Honey", swatch: "#a67838" },
+  { id: "rose", label: "Terracotta", swatch: "#ad614e" },
+  { id: "slate", label: "Espresso", swatch: "#2a2520" },
 ];
 
 /**

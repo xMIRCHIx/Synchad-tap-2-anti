@@ -176,10 +176,10 @@ export function AppShell({
           </div>
           {(!collapsed || isMobile) && (
             <div className="truncate">
-              <div className="text-sm font-semibold tracking-tight text-foreground">
+              <div className="font-serif text-[16px] font-semibold leading-tight tracking-tight text-foreground">
                 {settings.brand_name || "TapSync"}
               </div>
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted">
+              <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
                 NFC · QR Studio
               </div>
             </div>
@@ -420,13 +420,16 @@ export function AppShell({
               <Search className="h-4 w-4" />
             </button>
 
-            {/* Live Redirect Engine pill */}
+            {/* Live Redirect Engine pill with calm breathing pulse */}
             <div
               title="HTTP 307 no-store redirect engine active"
-              className="hidden items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 md:inline-flex"
+              className="hidden items-center gap-2 rounded-full border border-accent/25 bg-accent-soft px-3 py-1 text-[11px] font-medium text-accent md:inline-flex"
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              307 Live
+              <span className="relative flex h-2 w-2 items-center justify-center">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-accent animate-live-breath" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
+              </span>
+              Live
             </div>
 
             <Link

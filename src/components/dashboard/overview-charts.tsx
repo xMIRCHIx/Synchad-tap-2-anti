@@ -49,12 +49,12 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
         <AreaChart data={formatted} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
           <defs>
             <linearGradient id="qrGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#0d9488" stopOpacity={0.32} />
-              <stop offset="95%" stopColor="#0d9488" stopOpacity={0.0} />
+              <stop offset="5%" stopColor="#4a6b5d" stopOpacity={0.28} />
+              <stop offset="95%" stopColor="#4a6b5d" stopOpacity={0.0} />
             </linearGradient>
             <linearGradient id="nfcGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#2563eb" stopOpacity={0.28} />
-              <stop offset="95%" stopColor="#2563eb" stopOpacity={0.0} />
+              <stop offset="5%" stopColor="#4b6584" stopOpacity={0.24} />
+              <stop offset="95%" stopColor="#4b6584" stopOpacity={0.0} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
@@ -76,7 +76,7 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             type="monotone"
             dataKey="qr_scans"
             name="QR Scans"
-            stroke="#0d9488"
+            stroke="#4a6b5d"
             strokeWidth={2.2}
             fill="url(#qrGrad)"
             isAnimationActive={false}
@@ -86,7 +86,7 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             type="monotone"
             dataKey="nfc_taps"
             name="NFC Taps"
-            stroke="#2563eb"
+            stroke="#4b6584"
             strokeWidth={2.2}
             fill="url(#nfcGrad)"
             isAnimationActive={false}
@@ -109,8 +109,8 @@ export function ChannelSplitChart({
   const data =
     total > 0
       ? [
-          { name: "QR Scans", value: qrScans, color: "#0d9488" },
-          { name: "NFC Taps", value: nfcTaps, color: "#2563eb" },
+          { name: "QR Scans", value: qrScans, color: "#4a6b5d" },
+          { name: "NFC Taps", value: nfcTaps, color: "#4b6584" },
         ]
       : [{ name: "No data", value: 1, color: "var(--border)" }];
 

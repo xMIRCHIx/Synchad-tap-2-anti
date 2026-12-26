@@ -206,17 +206,26 @@ export function PortalDashboardClient({
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#0a0d12] text-slate-100">
+    <div
+      className="min-h-[100dvh] text-[#2a2520]"
+      style={{
+        backgroundColor: "#f5f0e6",
+        backgroundImage:
+          "radial-gradient(ellipse 70% 45% at 15% -5%, rgba(74, 107, 93, 0.11), transparent 60%), radial-gradient(ellipse 60% 42% at 92% 10%, rgba(166, 120, 56, 0.11), transparent 60%)",
+      }}
+    >
       {/* Top Bar */}
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0a0d12]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b border-[#e3dacb] bg-[#fffdf8]/95 backdrop-blur-md">
         <div className="mx-auto flex h-15 max-w-5xl items-center justify-between px-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-300 border border-teal-400/25">
-              <Nfc className="h-4.5 w-4.5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#4a6b5d]/20 bg-[#e9f0ea] text-[#4a6b5d]">
+              <Nfc className="h-4.5 w-4.5" strokeWidth={1.85} />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold text-white">{account.displayName}</div>
-              <div className="font-mono text-[10px] text-slate-400">
+              <div className="truncate font-serif text-[16px] font-semibold leading-tight text-[#2a2520]">
+                {account.displayName}
+              </div>
+              <div className="font-mono text-[10px] text-[#7a7064]">
                 ID: {account.loginId} · {account.accountType === "card" ? "Card Portal" : "Business Portal"}
               </div>
             </div>
@@ -225,7 +234,7 @@ export function PortalDashboardClient({
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-slate-200 hover:bg-white/10"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#dfd5c5] bg-[#faf6ef] px-3 text-xs font-medium text-[#3f3831] hover:bg-[#ede6d8]"
           >
             <LogOut className="h-3.5 w-3.5" /> Sign out
           </button>
@@ -235,24 +244,24 @@ export function PortalDashboardClient({
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-6">
         {/* KPI Strip */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-            <div className="text-[11px] text-slate-400">QR Scans</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-teal-300">{totalScans}</div>
+          <div className="rounded-2xl border border-[#e3dacb] bg-[#fffdf8] p-4 shadow-[0_1px_3px_rgba(42,37,32,0.05)]">
+            <div className="text-[11px] font-medium text-[#7a7064]">QR Scans</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-[#4a6b5d]">{totalScans}</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-            <div className="text-[11px] text-slate-400">NFC Taps</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-blue-300">{totalTaps}</div>
+          <div className="rounded-2xl border border-[#e3dacb] bg-[#fffdf8] p-4 shadow-[0_1px_3px_rgba(42,37,32,0.05)]">
+            <div className="text-[11px] font-medium text-[#7a7064]">NFC Taps</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-[#4b6584]">{totalTaps}</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-            <div className="text-[11px] text-slate-400">Needs Attention (1–3★)</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-amber-300">
+          <div className="rounded-2xl border border-[#e3dacb] bg-[#fffdf8] p-4 shadow-[0_1px_3px_rgba(42,37,32,0.05)]">
+            <div className="text-[11px] font-medium text-[#7a7064]">Needs Attention (1–3★)</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-[#a67838]">
               {lowReviews.length}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-            <div className="text-[11px] text-slate-400">Avg Rating</div>
-            <div className="mt-1 flex items-center gap-1.5 text-2xl font-bold tabular-nums text-white">
-              {avgRating} <Star className="h-4.5 w-4.5 text-amber-400" fill="currentColor" />
+          <div className="rounded-2xl border border-[#e3dacb] bg-[#fffdf8] p-4 shadow-[0_1px_3px_rgba(42,37,32,0.05)]">
+            <div className="text-[11px] font-medium text-[#7a7064]">Avg Rating</div>
+            <div className="mt-1 flex items-center gap-1.5 text-2xl font-semibold tabular-nums text-[#2a2520]">
+              {avgRating} <Star className="h-4.5 w-4.5 text-[#c6923f]" fill="currentColor" />
             </div>
           </div>
         </div>
@@ -264,8 +273,8 @@ export function PortalDashboardClient({
             onClick={() => setTab("cards")}
             className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition ${
               tab === "cards"
-                ? "border-teal-400/50 bg-teal-500/15 text-teal-200"
-                : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-white"
+                ? "border-[#4a6b5d]/40 bg-[#e9f0ea] text-[#355044]"
+                : "border-[#e3dacb] bg-[#fffdf8] text-[#6f665b] hover:text-[#2a2520]"
             }`}
           >
             <Link2 className="h-3.5 w-3.5" /> My Cards &amp; Links ({products.length})
@@ -275,8 +284,8 @@ export function PortalDashboardClient({
             onClick={() => setTab("reviews")}
             className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition ${
               tab === "reviews"
-                ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
-                : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-white"
+                ? "border-[#a67838]/40 bg-[#f7efe2] text-[#7a5621]"
+                : "border-[#e3dacb] bg-[#fffdf8] text-[#6f665b] hover:text-[#2a2520]"
             }`}
           >
             <MessageSquareWarning className="h-3.5 w-3.5" /> Reviews &amp; Feedback ({reviews.length})
@@ -295,24 +304,24 @@ export function PortalDashboardClient({
               return (
                 <div
                   key={p.id}
-                  className="rounded-2xl border border-white/10 bg-white/[0.035] p-5 space-y-4"
+                  className="rounded-2xl border border-[#e3dacb] bg-[#fffdf8] p-5 space-y-4 shadow-[0_2px_8px_-4px_rgba(42,37,32,0.08)]"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                        <span className="rounded-md border border-[#dfd5c5] bg-[#ede6d8] px-2 py-0.5 font-mono text-xs font-semibold text-[#2a2520]">
                           {p.product_code}
                         </span>
-                        <h2 className="text-base font-semibold text-white">{p.name}</h2>
+                        <h2 className="font-serif text-[18px] font-medium text-[#2a2520]">{p.name}</h2>
                       </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-[#6f665b]">
                         <span className="inline-flex items-center gap-1">
-                          <QrCode className="h-3 w-3 text-teal-400" /> {p.qr_scan_count} scans
+                          <QrCode className="h-3 w-3 text-[#4a6b5d]" /> {p.qr_scan_count} scans
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <Nfc className="h-3 w-3 text-blue-400" /> {p.nfc_tap_count} taps
+                          <Nfc className="h-3 w-3 text-[#4b6584]" /> {p.nfc_tap_count} taps
                         </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-slate-500">
+                        <span className="inline-flex items-center gap-1 font-mono text-[#8a7f72]">
                           <Lock className="h-3 w-3" /> NFC ID locked ({p.nfc_short_code})
                         </span>
                       </div>
@@ -323,7 +332,7 @@ export function PortalDashboardClient({
                         href={helperUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/20"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#e0cea9] bg-[#f7efe2] px-3 text-[11px] font-semibold text-[#7a5621] hover:bg-[#efe2ca]"
                       >
                         <Sparkles className="h-3.5 w-3.5" /> Preview Review Page
                       </a>
@@ -332,7 +341,7 @@ export function PortalDashboardClient({
 
                   {/* Destination URL editor */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-300">
+                    <label className="text-xs font-medium text-[#3f3831]">
                       Live Destination Link (changes apply immediately — no reprint!)
                     </label>
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -342,13 +351,13 @@ export function PortalDashboardClient({
                           setLinkDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
                         }
                         placeholder="https://g.page/r/.../review or Instagram / WhatsApp / Menu link"
-                        className="h-10 flex-1 rounded-xl border border-white/15 bg-black/35 px-3 font-mono text-xs text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
+                        className="h-10 flex-1 rounded-xl border border-[#dfd5c5] bg-[#faf6ef] px-3 font-mono text-xs text-[#2a2520] placeholder:text-[#9a8f82] focus:border-[#4a6b5d] focus:bg-[#fffdf8] focus:outline-none"
                       />
                       <button
                         type="button"
                         disabled={savingLinkId === p.id}
                         onClick={() => handleSaveLink(p)}
-                        className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-teal-500 px-4 text-xs font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
+                        className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#4a6b5d] px-4 text-xs font-semibold text-[#faf8f4] transition hover:bg-[#3d5a4e] disabled:opacity-60"
                       >
                         <Save className="h-3.5 w-3.5" />
                         {savingLinkId === p.id ? "Saving…" : "Update Link"}
@@ -357,14 +366,14 @@ export function PortalDashboardClient({
                   </div>
 
                   {/* Smart Review Helper Toggle & Settings */}
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-3.5">
+                  <div className="rounded-xl border border-[#e3dacb] bg-[#faf6ef] p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                          <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#2a2520]">
+                          <Sparkles className="h-3.5 w-3.5 text-[#a67838]" />
                           Smart Review Helper (1–3★ Private · 4–5★ AI Review + Google)
                         </div>
-                        <p className="mt-0.5 text-[11px] text-slate-400">
+                        <p className="mt-0.5 text-[11px] text-[#6f665b]">
                           {usingHelper
                             ? "Active on this card — taps & scans open your Smart Review page."
                             : "Customize business highlights & activate with 1 click."}
@@ -373,16 +382,16 @@ export function PortalDashboardClient({
                       <button
                         type="button"
                         onClick={() => setProfileOpenId(isOpen ? null : p.id)}
-                        className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10"
+                        className="cursor-pointer rounded-lg border border-[#dfd5c5] bg-[#fffdf8] px-3 py-1.5 text-[11px] font-semibold text-[#3f3831] hover:bg-[#ede6d8]"
                       >
                         {isOpen ? "Close" : "Configure"}
                       </button>
                     </div>
 
                     {isOpen && draft && (
-                      <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
-                        <div className="rounded-lg border border-teal-400/20 bg-teal-500/[0.06] p-3 space-y-2">
-                          <label className="flex items-center gap-1.5 text-[11px] font-medium text-teal-200">
+                      <div className="mt-4 space-y-3 border-t border-[#e3dacb] pt-4">
+                        <div className="rounded-lg border border-[#cfe0d3] bg-[#e9f0ea]/70 p-3 space-y-2">
+                          <label className="flex items-center gap-1.5 text-[11px] font-medium text-[#355044]">
                             <Globe className="h-3.5 w-3.5" />
                             Business Website URL (Optional · Auto-Fill Profile)
                           </label>
@@ -396,7 +405,7 @@ export function PortalDashboardClient({
                                 }))
                               }
                               placeholder="https://yourshop.com"
-                              className="h-9 flex-1 rounded-lg border border-white/15 bg-black/35 px-3 font-mono text-[11px] text-white"
+                              className="h-9 flex-1 rounded-lg border border-[#d0dfd3] bg-[#fffdf8] px-3 font-mono text-[11px] text-[#2a2520]"
                             />
                             <button
                               type="button"
@@ -434,7 +443,7 @@ export function PortalDashboardClient({
                                   setAutofillId(null);
                                 }
                               }}
-                              className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-teal-400/35 bg-teal-500/20 px-3 text-[11px] font-semibold text-teal-200 hover:bg-teal-500/30 disabled:opacity-50"
+                              className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#4a6b5d]/30 bg-[#4a6b5d] px-3 text-[11px] font-semibold text-[#faf8f4] hover:bg-[#3d5a4e] disabled:opacity-50"
                             >
                               <Sparkles className="h-3.5 w-3.5" />
                               {autofillId === p.id ? "Reading…" : "Auto-Fill"}
@@ -444,7 +453,7 @@ export function PortalDashboardClient({
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-[11px] text-slate-400">Business Name</label>
+                            <label className="mb-1 block text-[11px] text-[#6f665b]">Business Name</label>
                             <input
                               value={draft.business_name}
                               onChange={(e) =>
@@ -453,11 +462,11 @@ export function PortalDashboardClient({
                                   [p.id]: { ...draft, business_name: e.target.value },
                                 }))
                               }
-                              className="h-9 w-full rounded-lg border border-white/15 bg-black/35 px-3 text-xs text-white"
+                              className="h-9 w-full rounded-lg border border-[#dfd5c5] bg-[#fffdf8] px-3 text-xs text-[#2a2520]"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] text-slate-400">Business Category</label>
+                            <label className="mb-1 block text-[11px] text-[#6f665b]">Business Category</label>
                             <select
                               value={draft.category}
                               onChange={(e) => {
@@ -471,7 +480,7 @@ export function PortalDashboardClient({
                                   },
                                 }));
                               }}
-                              className="h-9 w-full rounded-lg border border-white/15 bg-[#0f131b] px-3 text-xs text-white"
+                              className="h-9 w-full rounded-lg border border-[#dfd5c5] bg-[#fffdf8] px-3 text-xs text-[#2a2520]"
                             >
                               {BUSINESS_CATEGORIES.map((c) => (
                                 <option key={c.id} value={c.id}>
@@ -484,7 +493,7 @@ export function PortalDashboardClient({
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-[11px] text-slate-400">
+                            <label className="mb-1 block text-[11px] text-[#6f665b]">
                               Google Review Link (for 4–5★ button)
                             </label>
                             <input
@@ -496,11 +505,11 @@ export function PortalDashboardClient({
                                 }))
                               }
                               placeholder="https://g.page/r/.../review"
-                              className="h-9 w-full rounded-lg border border-white/15 bg-black/35 px-3 font-mono text-[11px] text-white"
+                              className="h-9 w-full rounded-lg border border-[#dfd5c5] bg-[#fffdf8] px-3 font-mono text-[11px] text-[#2a2520]"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] text-slate-400">Default Review Language</label>
+                            <label className="mb-1 block text-[11px] text-[#6f665b]">Default Review Language</label>
                             <select
                               value={draft.language}
                               onChange={(e) =>
@@ -509,7 +518,7 @@ export function PortalDashboardClient({
                                   [p.id]: { ...draft, language: e.target.value as ReviewLanguage },
                                 }))
                               }
-                              className="h-9 w-full rounded-lg border border-white/15 bg-[#0f131b] px-3 text-xs text-white"
+                              className="h-9 w-full rounded-lg border border-[#dfd5c5] bg-[#fffdf8] px-3 text-xs text-[#2a2520]"
                             >
                               <option value="english">English</option>
                               <option value="hinglish">Hinglish</option>
@@ -519,7 +528,7 @@ export function PortalDashboardClient({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-[11px] text-slate-400">
+                          <label className="mb-1 block text-[11px] text-[#6f665b]">
                             Business Highlights (comma-separated — used to generate unique reviews!)
                           </label>
                           <input
@@ -533,13 +542,13 @@ export function PortalDashboardClient({
                                 },
                               }))
                             }
-                            placeholder="delicious coffee, fast service, polite staff, clean ambience"
-                            className="h-9 w-full rounded-lg border border-white/15 bg-black/35 px-3 text-xs text-white"
+                            placeholder="fabric quality, custom fitting, polite staff"
+                            className="h-9 w-full rounded-lg border border-[#dfd5c5] bg-[#fffdf8] px-3 text-xs text-[#2a2520]"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-[11px] text-slate-400">
+                          <label className="mb-1 block text-[11px] text-[#6f665b]">
                             About Your Business (1–2 lines — helps AI write super genuine reviews!)
                           </label>
                           <textarea
@@ -553,22 +562,22 @@ export function PortalDashboardClient({
                               }))
                             }
                             placeholder="e.g. Wedding & portrait photo studio known for natural lighting, creative edits & fast delivery."
-                            className="w-full rounded-lg border border-white/15 bg-black/35 p-2.5 text-xs text-white placeholder:text-slate-500"
+                            className="w-full rounded-lg border border-[#dfd5c5] bg-[#fffdf8] p-2.5 text-xs text-[#2a2520] placeholder:text-[#9a8f82]"
                           />
                         </div>
 
-                        <div className="rounded-lg border border-white/10 bg-black/25 p-3 space-y-2">
+                        <div className="rounded-lg border border-[#e3dacb] bg-[#fffdf8] p-3 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <label className="text-[11px] font-medium text-teal-200">
+                            <label className="text-[11px] font-medium text-[#355044]">
                               Own Gemini API Key (Optional — Free at aistudio.google.com)
                             </label>
                             {draft.has_gemini_key && (
-                              <span className="inline-flex items-center gap-2 text-[10px] font-mono text-emerald-300">
+                              <span className="inline-flex items-center gap-2 text-[10px] font-mono text-[#4a6b5d]">
                                 Saved {draft.gemini_key_hint || "key"}
                                 <button
                                   type="button"
                                   onClick={() => handleSaveProfile(p, false, true)}
-                                  className="cursor-pointer text-rose-300 underline"
+                                  className="cursor-pointer text-[#ad614e] underline"
                                 >
                                   Remove
                                 </button>
@@ -586,9 +595,9 @@ export function PortalDashboardClient({
                                 ? "Paste a new key to replace existing key…"
                                 : "AIzaSy… (leave blank to use built-in free generator)"
                             }
-                            className="h-9 w-full rounded-lg border border-white/15 bg-black/40 px-3 font-mono text-[11px] text-white placeholder:text-slate-500"
+                            className="h-9 w-full rounded-lg border border-[#dfd5c5] bg-[#faf6ef] px-3 font-mono text-[11px] text-[#2a2520] placeholder:text-[#9a8f82]"
                           />
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-[10px] text-[#857b6f]">
                             Stored securely server-side only (never exposed to customers). Used only for your business&apos;s reviews.
                           </p>
                         </div>
@@ -598,7 +607,7 @@ export function PortalDashboardClient({
                             type="button"
                             disabled={savingProfileId === p.id}
                             onClick={() => handleSaveProfile(p, false)}
-                            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-semibold text-white hover:bg-white/10"
+                            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#dfd5c5] bg-[#fffdf8] px-3 text-xs font-semibold text-[#2a2520] hover:bg-[#ede6d8]"
                           >
                             Save Settings Only
                           </button>
@@ -606,7 +615,7 @@ export function PortalDashboardClient({
                             type="button"
                             disabled={savingProfileId === p.id}
                             onClick={() => handleSaveProfile(p, true)}
-                            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#a67838] px-3.5 text-xs font-semibold text-[#fffdf8] hover:bg-[#8d652d]"
                           >
                             <Sparkles className="h-3.5 w-3.5" /> Save &amp; Activate on Card
                           </button>
@@ -635,8 +644,8 @@ export function PortalDashboardClient({
                   onClick={() => setRatingFilter(f.id as "all" | "low" | "high")}
                   className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium ${
                     ratingFilter === f.id
-                      ? "border-white bg-white text-slate-950"
-                      : "border-white/15 bg-white/5 text-slate-300"
+                      ? "border-[#2a2520] bg-[#2a2520] text-[#faf6ef]"
+                      : "border-[#dfd5c5] bg-[#fffdf8] text-[#6f665b]"
                   }`}
                 >
                   {f.label}
@@ -645,7 +654,7 @@ export function PortalDashboardClient({
             </div>
 
             {filteredReviews.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/15 py-14 text-center text-xs text-slate-400">
+              <div className="rounded-2xl border border-dashed border-[#cfc2ac] bg-[#fffdf8]/60 py-14 text-center text-xs text-[#7a7064]">
                 No customer feedback yet. Activate the Smart Review Helper on your card to start collecting ratings!
               </div>
             ) : (
@@ -655,13 +664,13 @@ export function PortalDashboardClient({
                     key={r.id}
                     className={`rounded-2xl border p-4 space-y-2 ${
                       r.rating <= 3
-                        ? "border-amber-400/30 bg-amber-500/[0.06]"
-                        : "border-white/10 bg-white/[0.035]"
+                        ? "border-[#e0cea9] bg-[#f7efe2]"
+                        : "border-[#e3dacb] bg-[#fffdf8]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-0.5 text-amber-400">
+                        <div className="flex items-center gap-0.5 text-[#c6923f]">
                           {[1, 2, 3, 4, 5].map((n) => (
                             <Star
                               key={n}
@@ -674,8 +683,8 @@ export function PortalDashboardClient({
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             r.routed_to === "google"
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : "bg-amber-500/15 text-amber-300"
+                              ? "bg-[#e9f0ea] text-[#355044]"
+                              : "bg-[#f1e2c8] text-[#6e5023]"
                           }`}
                         >
                           {r.routed_to === "google" ? "Dashboard + Google" : "Private Feedback"}
@@ -686,8 +695,8 @@ export function PortalDashboardClient({
                         onClick={() => handleToggleResolved(r)}
                         className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-semibold ${
                           r.status === "resolved"
-                            ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
-                            : "border-white/15 bg-white/5 text-slate-300"
+                            ? "border-[#b8d0be] bg-[#e9f0ea] text-[#355044]"
+                            : "border-[#dfd5c5] bg-[#faf6ef] text-[#5c544a]"
                         }`}
                       >
                         <CheckCircle2 className="h-3 w-3" />
@@ -700,7 +709,7 @@ export function PortalDashboardClient({
                         {r.tags.map((t) => (
                           <span
                             key={t}
-                            className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] text-slate-200"
+                            className="rounded-md bg-[#ede6d8] px-2 py-0.5 text-[10px] text-[#3f3831]"
                           >
                             {t}
                           </span>
@@ -709,15 +718,15 @@ export function PortalDashboardClient({
                     )}
 
                     {r.review_text && (
-                      <p className="text-xs leading-relaxed text-slate-200">{r.review_text}</p>
+                      <p className="text-xs leading-relaxed text-[#2a2520]">{r.review_text}</p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#7a7064]">
                       {r.reviewer_name && <span>{r.reviewer_name}</span>}
                       {r.reviewer_phone && (
                         <a
                           href={`tel:${r.reviewer_phone}`}
-                          className="inline-flex items-center gap-1 text-teal-300 hover:underline"
+                          className="inline-flex items-center gap-1 text-[#4a6b5d] hover:underline"
                         >
                           <Phone className="h-3 w-3" /> {r.reviewer_phone}
                         </a>
@@ -734,7 +743,7 @@ export function PortalDashboardClient({
                         href={`/r/${products.find((p) => p.id === r.product_id)?.qr_short_code || ""}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-slate-400 hover:text-white"
+                        className="inline-flex items-center gap-1 text-[#6f665b] hover:text-[#2a2520]"
                       >
                         <ExternalLink className="h-3 w-3" />{" "}
                         {products.find((p) => p.id === r.product_id)?.product_code}

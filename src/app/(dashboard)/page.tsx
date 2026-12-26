@@ -91,7 +91,7 @@ export default async function DashboardOverviewPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-serif text-[28px] font-medium leading-tight tracking-tight text-foreground">
             Overview
           </h1>
           <p className="mt-1 text-sm text-muted">

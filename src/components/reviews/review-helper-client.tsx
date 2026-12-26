@@ -191,54 +191,54 @@ export function ReviewHelperClient({
     <div
       className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 py-8"
       style={{
-        backgroundColor: "#0a0e14",
+        backgroundColor: "#f5f0e6",
         backgroundImage:
-          "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(212, 175, 55, 0.22), transparent 60%), radial-gradient(ellipse 60% 45% at 85% 95%, rgba(20, 184, 166, 0.16), transparent 60%)",
-        color: "#f8fafc",
+          "radial-gradient(ellipse 75% 50% at 15% -5%, rgba(74, 107, 93, 0.14), transparent 60%), radial-gradient(ellipse 65% 48% at 90% 100%, rgba(166, 120, 56, 0.15), transparent 62%)",
+        color: "#2a2520",
       }}
     >
-      <div className="w-full max-w-[440px] rounded-[28px] border border-white/12 bg-white/[0.05] p-6 shadow-[0_28px_80px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:p-7">
+      <div className="w-full max-w-[440px] animate-login-enter rounded-[30px] border border-[#e3dacb] bg-[#fffdf8] p-6 shadow-[0_28px_72px_-28px_rgba(42,37,32,0.22)] sm:p-7">
         {/* Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-300/20 to-teal-400/15 text-xl font-bold tracking-tight text-amber-200 shadow-inner">
+          <div className="animate-float-calm flex h-16 w-16 items-center justify-center rounded-2xl border border-[#dfd5c5] bg-gradient-to-br from-[#e9f0ea] to-[#f6eee0] font-serif text-xl font-semibold tracking-tight text-[#3d5a4e] shadow-[0_8px_20px_-10px_rgba(42,37,32,0.2)]">
             {initials || "TS"}
           </div>
-          <h1 className="mt-4 text-xl font-bold tracking-tight text-white">
+          <h1 className="mt-4 font-serif text-[26px] font-medium leading-tight tracking-tight text-[#2a2520]">
             {businessName}
           </h1>
-          <p className="mt-1 text-xs text-slate-300/85">
+          <p className="mt-1 text-xs text-[#6f665b]">
             How was your experience with us today?
           </p>
         </div>
 
         {/* Submitted Confirmation States */}
         {submittedState === "internal" ? (
-          <div className="mt-7 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-6 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
-            <h2 className="mt-3 text-base font-semibold text-white">
-              Thank you for letting us know
+          <div className="mt-7 rounded-2xl border border-[#cfe0d3] bg-[#e9f0ea] p-6 text-center">
+            <CheckCircle2 className="mx-auto h-10 w-10 text-[#4a6b5d]" />
+            <h2 className="mt-3 font-serif text-lg font-medium text-[#2a2520]">
+              Thank you for telling us
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-              Your feedback has been sent directly to the owner so we can make things right.
+            <p className="mt-1.5 text-xs leading-relaxed text-[#5c544a]">
+              Your note has been shared privately with the owner so we can make your next visit better.
             </p>
             {googleReviewUrl && (
               <a
                 href={googleReviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-5 inline-flex items-center gap-1.5 text-[11px] text-slate-400 underline underline-offset-4 hover:text-slate-200"
+                className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6f665b] underline underline-offset-4 hover:text-[#2a2520]"
               >
                 Still want to post on Google? <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </div>
         ) : submittedState === "google" ? (
-          <div className="mt-7 rounded-2xl border border-amber-300/30 bg-amber-400/10 p-6 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-amber-300" />
-            <h2 className="mt-3 text-base font-semibold text-white">
-              Review copied &amp; saved!
+          <div className="mt-7 rounded-2xl border border-[#e6d6bc] bg-[#f7efe2] p-6 text-center">
+            <CheckCircle2 className="mx-auto h-10 w-10 text-[#a67838]" />
+            <h2 className="mt-3 font-serif text-lg font-medium text-[#2a2520]">
+              Review copied &amp; saved
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#5c544a]">
               Paste it on the Google Review page that just opened. Thank you so much for supporting {businessName}!
             </p>
             {googleReviewUrl && (
@@ -246,7 +246,7 @@ export function ReviewHelperClient({
                 href={googleReviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition active:scale-[0.98]"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#4a6b5d] px-4 py-2.5 text-xs font-semibold text-[#faf8f4] transition hover:bg-[#3d5a4e] active:scale-[0.98]"
               >
                 Open Google Reviews Again <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -254,16 +254,16 @@ export function ReviewHelperClient({
             <button
               type="button"
               onClick={handleCopyOnly}
-              className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-slate-200"
+              className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dfd5c5] bg-[#fffdf8] px-4 py-2 text-xs font-medium text-[#2a2520] hover:bg-[#ede6d8]"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-3.5 w-3.5 text-[#4a6b5d]" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copied!" : "Copy review text again"}
             </button>
           </div>
         ) : (
           <>
             {/* 5-Star Selector */}
-            <div className="mt-6 flex items-center justify-center gap-2.5">
+            <div className="mt-6 flex items-center justify-center gap-2">
               {[1, 2, 3, 4, 5].map((n) => {
                 const filled = n <= rating;
                 return (
@@ -276,9 +276,9 @@ export function ReviewHelperClient({
                   >
                     <Star
                       className="h-9 w-9 transition-colors"
-                      fill={filled ? "#fbbf24" : "transparent"}
-                      stroke={filled ? "#fbbf24" : "#64748b"}
-                      strokeWidth={1.7}
+                      fill={filled ? "#c6923f" : "#f5f0e6"}
+                      stroke={filled ? "#a67838" : "#c5b9a6"}
+                      strokeWidth={1.6}
                     />
                   </button>
                 );
@@ -286,16 +286,16 @@ export function ReviewHelperClient({
             </div>
 
             {rating === 0 && (
-              <p className="mt-3 text-center text-[11px] text-slate-400">
-                Tap a star to continue
+              <p className="mt-3 text-center text-[11px] text-[#857b6f]">
+                Tap a star to share your experience
               </p>
             )}
 
             {/* 1-3 Stars: Private Owner Feedback Inbox */}
             {isLow && (
               <form onSubmit={handleSendPrivateFeedback} className="mt-6 space-y-3.5">
-                <div className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-center text-xs text-amber-200">
-                  <MessageSquareHeart className="mx-auto mb-1 h-4 w-4" />
+                <div className="rounded-xl border border-[#e6d6bc] bg-[#f7efe2] p-3 text-center text-xs text-[#6e5023]">
+                  <MessageSquareHeart className="mx-auto mb-1 h-4 w-4 text-[#a67838]" />
                   Sorry we didn&apos;t earn 5 stars today. Share privately with our owner so we can improve!
                 </div>
 
@@ -309,8 +309,8 @@ export function ReviewHelperClient({
                         onClick={() => toggleLowTag(tag)}
                         className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-medium transition ${
                           active
-                            ? "border-amber-300 bg-amber-300/20 text-amber-200"
-                            : "border-white/15 bg-white/5 text-slate-300"
+                            ? "border-[#a67838] bg-[#f1e2c8] text-[#5e4117]"
+                            : "border-[#e3dacb] bg-[#faf6ef] text-[#5c544a] hover:bg-[#ede6d8]"
                         }`}
                       >
                         {tag}
@@ -324,7 +324,7 @@ export function ReviewHelperClient({
                   value={feedbackText}
                   onChange={(e) => setFeedbackText(e.target.value)}
                   placeholder="Tell us what went wrong..."
-                  className="w-full rounded-xl border border-white/15 bg-black/30 p-3 text-xs text-white placeholder:text-slate-500 focus:border-amber-300 focus:outline-none"
+                  className="w-full rounded-xl border border-[#dfd5c5] bg-[#faf6ef] p-3 text-xs text-[#2a2520] placeholder:text-[#9a8f82] focus:border-[#a67838] focus:bg-[#fffdf8] focus:outline-none"
                 />
 
                 <div className="grid grid-cols-2 gap-2">
@@ -332,33 +332,32 @@ export function ReviewHelperClient({
                     value={feedbackName}
                     onChange={(e) => setFeedbackName(e.target.value)}
                     placeholder="Your name (optional)"
-                    className="h-9 rounded-xl border border-white/15 bg-black/30 px-3 text-xs text-white placeholder:text-slate-500 focus:border-amber-300 focus:outline-none"
+                    className="h-9 rounded-xl border border-[#dfd5c5] bg-[#faf6ef] px-3 text-xs text-[#2a2520] placeholder:text-[#9a8f82] focus:border-[#a67838] focus:bg-[#fffdf8] focus:outline-none"
                   />
                   <input
                     value={feedbackPhone}
                     onChange={(e) => setFeedbackPhone(e.target.value)}
                     placeholder="Phone (optional)"
-                    className="h-9 rounded-xl border border-white/15 bg-black/30 px-3 text-xs text-white placeholder:text-slate-500 focus:border-amber-300 focus:outline-none"
+                    className="h-9 rounded-xl border border-[#dfd5c5] bg-[#faf6ef] px-3 text-xs text-[#2a2520] placeholder:text-[#9a8f82] focus:border-[#a67838] focus:bg-[#fffdf8] focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting || (!feedbackText.trim() && lowTags.length === 0)}
-                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-xs font-bold text-slate-950 transition active:scale-[0.98] disabled:opacity-50"
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#a67838] px-4 text-xs font-semibold text-[#fffdf8] transition hover:bg-[#8d652d] active:scale-[0.98] disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   {submitting ? "Sending…" : "Send Private Feedback"}
                 </button>
 
-                {/* Subtle Google link kept accessible for policy safety */}
                 {googleReviewUrl && (
                   <div className="pt-1 text-center">
                     <a
                       href={googleReviewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] text-slate-400 underline underline-offset-4 hover:text-slate-200"
+                      className="text-[11px] text-[#7a7064] underline underline-offset-4 hover:text-[#2a2520]"
                     >
                       Prefer to post directly on Google?
                     </a>
@@ -371,11 +370,11 @@ export function ReviewHelperClient({
             {isHigh && (
               <div className="mt-6 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4a6b5d]">
                     <Sparkles className="h-3.5 w-3.5" />
-                    {aiLoading ? "Writing fresh AI review…" : aiSource === "gemini" ? "AI Crafted Review" : "Suggested Review"}
+                    {aiLoading ? "Writing a fresh note…" : aiSource === "gemini" ? "Tailored Review" : "Suggested Review"}
                   </span>
-                  <div className="inline-flex rounded-lg border border-white/15 bg-black/30 p-0.5 text-[10px] font-semibold">
+                  <div className="inline-flex rounded-lg border border-[#e3dacb] bg-[#ede6d8] p-0.5 text-[10px] font-semibold">
                     {(["english", "hinglish", "hindi"] as ReviewLanguage[]).map((lang) => (
                       <button
                         key={lang}
@@ -383,8 +382,8 @@ export function ReviewHelperClient({
                         onClick={() => setLanguage(lang)}
                         className={`cursor-pointer rounded-md px-2 py-1 capitalize transition ${
                           language === lang
-                            ? "bg-amber-400 text-slate-950"
-                            : "text-slate-300 hover:text-white"
+                            ? "bg-[#fffdf8] text-[#2a2520] shadow-sm"
+                            : "text-[#6f665b] hover:text-[#2a2520]"
                         }`}
                       >
                         {lang}
@@ -405,8 +404,8 @@ export function ReviewHelperClient({
                           onClick={() => toggleTag(tag)}
                           className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition ${
                             active
-                              ? "border-teal-300 bg-teal-400/20 text-teal-200"
-                              : "border-white/15 bg-white/5 text-slate-300"
+                              ? "border-[#4a6b5d] bg-[#e9f0ea] text-[#355044]"
+                              : "border-[#e3dacb] bg-[#faf6ef] text-[#5c544a] hover:bg-[#ede6d8]"
                           }`}
                         >
                           {active ? "✓ " : "+ "}
@@ -421,14 +420,14 @@ export function ReviewHelperClient({
                   rows={4}
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-black/30 p-3 text-xs leading-relaxed text-white focus:border-amber-300 focus:outline-none"
+                  className="w-full rounded-xl border border-[#dfd5c5] bg-[#faf6ef] p-3 text-xs leading-relaxed text-[#2a2520] focus:border-[#4a6b5d] focus:bg-[#fffdf8] focus:outline-none"
                 />
 
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setNonce((n) => n + 1)}
-                    className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-medium text-slate-200 transition hover:bg-white/10 active:scale-95"
+                    className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dfd5c5] bg-[#fffdf8] px-3 text-xs font-medium text-[#3f3831] transition hover:bg-[#ede6d8] active:scale-95"
                   >
                     <RefreshCw className="h-3.5 w-3.5" /> New Idea
                   </button>
@@ -436,7 +435,7 @@ export function ReviewHelperClient({
                     type="button"
                     onClick={handleCopyAndOpenGoogle}
                     disabled={submitting}
-                    className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-4 text-xs font-bold text-slate-950 shadow-lg transition active:scale-[0.98] disabled:opacity-60"
+                    className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#4a6b5d] px-4 text-xs font-semibold text-[#faf8f4] shadow-[0_4px_14px_-4px_rgba(74,107,93,0.45)] transition hover:bg-[#3d5a4e] active:scale-[0.98] disabled:opacity-60"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     {submitting
@@ -453,7 +452,7 @@ export function ReviewHelperClient({
                       href={googleReviewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] text-slate-400 underline underline-offset-4 hover:text-slate-200"
+                      className="text-[11px] text-[#7a7064] underline underline-offset-4 hover:text-[#2a2520]"
                     >
                       Write my own review on Google →
                     </a>
@@ -464,8 +463,8 @@ export function ReviewHelperClient({
           </>
         )}
 
-        <div className="mt-6 text-center text-[10px] font-medium text-slate-500">
-          Powered by TapSync · synchAD
+        <div className="mt-6 text-center text-[10px] font-medium tracking-wide text-[#9a8f82]">
+          Crafted with TapSync · synchAD
         </div>
       </div>
     </div>
