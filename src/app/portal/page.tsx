@@ -62,15 +62,20 @@ export default async function PortalPage() {
         accountType: acc.account_type,
       }}
       products={prodList}
-      profiles={(profilesRes.data ?? []) as {
-        product_id: string;
-        enabled: boolean;
-        business_name: string;
-        category: string;
-        highlights: string[];
-        language: ReviewLanguage;
-        google_review_url: string | null;
-      }[]}
+      profiles={(profilesRes.data ?? []).map((pr) => {
+        const rawKey = typeof pr.gemini_api_key === "string" ? pr.gemini_api_key.trim() : "";
+        return {
+          product_id: pr.product_id as string,
+          enabled: Boolean(pr.enabled),
+          business_name: pr.business_name as string,
+          category: pr.category as string,
+          highlights: (pr.highlights ?? []) as string[],
+          language: pr.language as ReviewLanguage,
+          google_review_url: (pr.google_review_url ?? null) as string | null,
+          has_gemini_key: Boolean(rawKey),
+          gemini_key_hint: rawKey ? `••••${rawKey.slice(-4)}` : null,
+        };
+      })}
       initialReviews={(reviewsRes.data ?? []) as {
         id: string;
         product_id: string;

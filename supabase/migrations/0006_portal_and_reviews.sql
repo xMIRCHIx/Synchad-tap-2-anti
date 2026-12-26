@@ -39,6 +39,7 @@ create table if not exists public.review_profiles (
   highlights text[] not null default array['great service', 'friendly staff', 'clean place', 'value for money'],
   language text not null default 'english' check (language in ('english', 'hinglish', 'hindi')),
   google_review_url text,
+  gemini_api_key text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

@@ -67,6 +67,8 @@ interface ReviewProfileRow {
   highlights: string[];
   language: ReviewLanguage;
   google_review_url: string | null;
+  has_gemini_key?: boolean;
+  gemini_key_hint?: string | null;
 }
 
 interface ReviewRow {
@@ -135,7 +137,10 @@ export function PortalAdminClient({
   );
   const [profLanguage, setProfLanguage] = React.useState<ReviewLanguage>("english");
   const [profGoogleUrl, setProfGoogleUrl] = React.useState("");
+  const [profGeminiKey, setProfGeminiKey] = React.useState("");
   const [profSaving, setProfSaving] = React.useState(false);
+
+  const activeProfile = profiles.find((pr) => pr.product_id === editProdId) ?? null;
 
   React.useEffect(() => {
     if (!selectedProd) return;
@@ -146,6 +151,7 @@ export function PortalAdminClient({
       setProfHighlights((existing.highlights || []).join(", "));
       setProfLanguage(existing.language);
       setProfGoogleUrl(existing.google_review_url || "");
+      setProfGeminiKey("");
     } else {
       const cust = customers.find((c) => c.id === selectedProd.customer_id);
       setProfBusinessName(cust?.business_name || cust?.name || selectedProd.name);
@@ -157,6 +163,7 @@ export function PortalAdminClient({
           ? selectedProd.destination_url
           : ""
       );
+      setProfGeminiKey("");
     }
   }, [editProdId, selectedProd, profiles, customers]);
 
@@ -245,7 +252,7 @@ export function PortalAdminClient({
     }
   }
 
-  async function handleSaveProfile(activateOnCard: boolean) {
+  async function handleSaveProfile(activateOnCard: boolean, clearKey = false) {
     if (!selectedProd) return;
     setProfSaving(true);
     try {
@@ -256,16 +263,23 @@ export function PortalAdminClient({
         highlights: profHighlights.split(",").map((s) => s.trim()).filter(Boolean),
         language: profLanguage,
         google_review_url: profGoogleUrl,
+        gemini_api_key: profGeminiKey || undefined,
+        clear_gemini_key: clearKey,
       });
       if (res.error || !res.profile) {
         toast.error(res.error || "Failed to save profile.");
         return;
       }
+      setProfGeminiKey("");
       setProfiles((prev) => {
         const idx = prev.findIndex((p) => p.product_id === selectedProd.id);
         if (idx >= 0) return prev.map((p) => (p.product_id === selectedProd.id ? res.profile : p));
         return [...prev, res.profile];
       });
+      if (clearKey) {
+        toast.success("Client Gemini API key removed.");
+        return;
+      }
       if (activateOnCard) {
         const helperUrl = `${baseUrl.replace(/\/+$/, "")}/r/${selectedProd.qr_short_code}`;
         const urlRes = await adminActivateReviewHelperOnCardAction(selectedProd.id, helperUrl);
@@ -768,6 +782,38 @@ export function PortalAdminClient({
                   onChange={(e) => setProfHighlights(e.target.value)}
                   placeholder="delicious taste, fast service, polite staff, clean place"
                 />
+              </div>
+
+              <div className="rounded-xl border border-border bg-surface-muted/35 p-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label className="mb-0">Client&apos;s Own Gemini API Key (Optional · BYOK)</Label>
+                  {activeProfile?.has_gemini_key && (
+                    <span className="inline-flex items-center gap-2 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                      Saved {activeProfile.gemini_key_hint || "key"}
+                      <button
+                        type="button"
+                        onClick={() => handleSaveProfile(false, true)}
+                        className="cursor-pointer text-rose-500 underline"
+                      >
+                        Remove
+                      </button>
+                    </span>
+                  )}
+                </div>
+                <Input
+                  type="password"
+                  value={profGeminiKey}
+                  onChange={(e) => setProfGeminiKey(e.target.value)}
+                  placeholder={
+                    activeProfile?.has_gemini_key
+                      ? "Paste new key to replace existing…"
+                      : "AIzaSy… (get free key at aistudio.google.com/apikey)"
+                  }
+                  className="font-mono text-xs"
+                />
+                <p className="text-[11px] text-muted">
+                  Uses ONLY this client&apos;s free Gemini 2.5 Flash key server-side (never exposed to browser). Leave blank to use built-in free generator!
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">

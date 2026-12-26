@@ -14,7 +14,7 @@ import {
   verifyPortalPassword,
 } from "@/lib/portal-auth";
 import { sanitizeRedirectUrl } from "@/lib/validators";
-import type { ReviewLanguage } from "@/lib/review-generator";
+import { generateSmartReview, type ReviewLanguage } from "@/lib/review-generator";
 
 /* ============================================================
  * PORTAL LOGIN / LOGOUT
@@ -150,6 +150,8 @@ export async function portalSaveReviewProfileAction(
     highlights: string[];
     language: ReviewLanguage;
     google_review_url?: string;
+    gemini_api_key?: string;
+    clear_gemini_key?: boolean;
   }
 ) {
   const check = await assertPortalOwnsProduct(productId);
@@ -172,24 +174,37 @@ export async function portalSaveReviewProfileAction(
     .filter(Boolean)
     .slice(0, 8);
 
-  const { error } = await supabase.from("review_profiles").upsert(
-    {
-      product_id: product.id,
-      enabled: Boolean(input.enabled),
-      business_name: businessName,
-      category: input.category || "general",
-      highlights: cleanHighlights,
-      language: input.language,
-      google_review_url: safeGoogleUrl,
-    },
-    { onConflict: "product_id" }
-  );
+  const upsertPayload: Record<string, unknown> = {
+    product_id: product.id,
+    enabled: Boolean(input.enabled),
+    business_name: businessName,
+    category: input.category || "general",
+    highlights: cleanHighlights,
+    language: input.language,
+    google_review_url: safeGoogleUrl,
+  };
+  if (input.clear_gemini_key) {
+    upsertPayload.gemini_api_key = null;
+  } else if (input.gemini_api_key?.trim()) {
+    upsertPayload.gemini_api_key = input.gemini_api_key.trim();
+  }
+
+  const { data: saved, error } = await supabase
+    .from("review_profiles")
+    .upsert(upsertPayload, { onConflict: "product_id" })
+    .select("product_id, enabled, business_name, category, highlights, language, google_review_url, gemini_api_key")
+    .single();
 
   if (error) return { error: error.message };
   revalidatePath("/portal");
   revalidatePath("/portal-admin");
   revalidatePath(`/r/${product.qr_short_code}`);
-  return { ok: true };
+  const rawKey = typeof saved?.gemini_api_key === "string" ? saved.gemini_api_key : "";
+  return {
+    ok: true,
+    has_gemini_key: Boolean(rawKey),
+    gemini_key_hint: rawKey ? `••••${rawKey.slice(-4)}` : null,
+  };
 }
 
 export async function portalToggleReviewStatusAction(
@@ -369,6 +384,8 @@ export async function adminSaveReviewProfileAction(
     highlights: string[];
     language: ReviewLanguage;
     google_review_url?: string;
+    gemini_api_key?: string;
+    clear_gemini_key?: boolean;
   }
 ) {
   await requireAdmin();
@@ -385,27 +402,151 @@ export async function adminSaveReviewProfileAction(
     if (!safeGoogleUrl) return { error: "Enter a valid Google Review URL." };
   }
 
+  const upsertPayload: Record<string, unknown> = {
+    product_id: productId,
+    enabled: Boolean(input.enabled),
+    business_name: businessName,
+    category: input.category || "general",
+    highlights: (input.highlights || []).map((h) => h.trim()).filter(Boolean).slice(0, 8),
+    language: input.language,
+    google_review_url: safeGoogleUrl,
+  };
+  if (input.clear_gemini_key) {
+    upsertPayload.gemini_api_key = null;
+  } else if (input.gemini_api_key?.trim()) {
+    upsertPayload.gemini_api_key = input.gemini_api_key.trim();
+  }
+
   const { data, error } = await supabase
     .from("review_profiles")
-    .upsert(
-      {
-        product_id: productId,
-        enabled: Boolean(input.enabled),
-        business_name: businessName,
-        category: input.category || "general",
-        highlights: (input.highlights || []).map((h) => h.trim()).filter(Boolean).slice(0, 8),
-        language: input.language,
-        google_review_url: safeGoogleUrl,
-      },
-      { onConflict: "product_id" }
-    )
-    .select("*")
+    .upsert(upsertPayload, { onConflict: "product_id" })
+    .select("product_id, enabled, business_name, category, highlights, language, google_review_url, gemini_api_key")
     .single();
 
   if (error) return { error: error.message };
   revalidatePath("/portal-admin");
   revalidatePath("/portal");
-  return { profile: data };
+  const rawKey = typeof data?.gemini_api_key === "string" ? data.gemini_api_key : "";
+  return {
+    profile: {
+      product_id: data.product_id as string,
+      enabled: Boolean(data.enabled),
+      business_name: data.business_name as string,
+      category: data.category as string,
+      highlights: (data.highlights ?? []) as string[],
+      language: data.language as ReviewLanguage,
+      google_review_url: (data.google_review_url ?? null) as string | null,
+      has_gemini_key: Boolean(rawKey),
+      gemini_key_hint: rawKey ? `••••${rawKey.slice(-4)}` : null,
+    },
+  };
+}
+
+/**
+ * Generates a truly unique, natural Google review server-side using the business's own
+ * Gemini API key (BYOK), with zero key leakage to browsers and instant fallback to
+ * the built-in smart generator if no key is set or quota/network fails.
+ */
+export async function generateBusinessAiReviewAction(input: {
+  productId: string;
+  rating: number;
+  selectedTags: string[];
+  language: ReviewLanguage;
+  nonce?: number;
+}): Promise<{ review: string; source: "gemini" | "smart" }> {
+  const supabase = createSupabaseAdminClient();
+  const { data: profile } = await supabase
+    .from("review_profiles")
+    .select("business_name, category, highlights, gemini_api_key")
+    .eq("product_id", input.productId)
+    .maybeSingle();
+
+  const businessName = profile?.business_name || "this business";
+  const category = profile?.category || "general";
+  const chosenTags =
+    input.selectedTags.length > 0
+      ? input.selectedTags.slice(0, 4)
+      : Array.isArray(profile?.highlights)
+        ? profile.highlights.slice(0, 3)
+        : [];
+
+  const apiKey = (
+    (typeof profile?.gemini_api_key === "string" && profile.gemini_api_key.trim()) ||
+    process.env.GEMINI_API_KEY?.trim() ||
+    ""
+  );
+
+  if (!apiKey) {
+    return {
+      review: generateSmartReview({
+        businessName,
+        category,
+        highlights: chosenTags,
+        language: input.language,
+        rating: input.rating,
+        nonce: input.nonce,
+      }),
+      source: "smart",
+    };
+  }
+
+  const langRule =
+    input.language === "hindi"
+      ? "Write strictly in natural everyday Hindi (Devanagari script)."
+      : input.language === "hinglish"
+        ? "Write in natural Indian Hinglish (Hindi words in English letters, casual real-customer tone)."
+        : "Write in natural everyday English (casual real-customer tone, not robotic or overly formal).";
+
+  const prompt = [
+    `Write ONE short, authentic, completely unique Google Review (2 to 3 sentences, max 55 words) for "${businessName}" (category: ${category.replace(/_/g, " ")}).`,
+    `Rating: ${input.rating} out of 5 stars.`,
+    chosenTags.length > 0 ? `Mention naturally: ${chosenTags.join(", ")}.` : "",
+    langRule,
+    `Variation seed: ${input.nonce ?? Date.now()}. Do not use quotation marks, hashtags, emojis spam, or markdown. Return ONLY the review text.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.95,
+            maxOutputTokens: 160,
+          },
+        }),
+        signal: AbortSignal.timeout(6500),
+      }
+    );
+
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+    const json = (await res.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+    const cleaned = rawText.replace(/^["']|["']$/g, "").trim();
+    if (cleaned.length >= 18) {
+      return { review: cleaned, source: "gemini" };
+    }
+    throw new Error("Empty AI output");
+  } catch {
+    return {
+      review: generateSmartReview({
+        businessName,
+        category,
+        highlights: chosenTags,
+        language: input.language,
+        rating: input.rating,
+        nonce: input.nonce,
+      }),
+      source: "smart",
+    };
+  }
 }
 
 export async function adminToggleReviewStatusAction(reviewId: string, status: "new" | "resolved") {

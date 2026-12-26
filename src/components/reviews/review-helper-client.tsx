@@ -17,7 +17,10 @@ import {
   generateSmartReview,
   type ReviewLanguage,
 } from "@/lib/review-generator";
-import { submitCustomerReviewAction } from "@/lib/portal-actions";
+import {
+  generateBusinessAiReviewAction,
+  submitCustomerReviewAction,
+} from "@/lib/portal-actions";
 
 export interface ReviewHelperProps {
   productId: string;
@@ -26,6 +29,7 @@ export interface ReviewHelperProps {
   highlights: string[];
   defaultLanguage: ReviewLanguage;
   googleReviewUrl: string | null;
+  hasGeminiKey?: boolean;
 }
 
 export function ReviewHelperClient({
@@ -35,6 +39,7 @@ export function ReviewHelperClient({
   highlights,
   defaultLanguage,
   googleReviewUrl,
+  hasGeminiKey = false,
 }: ReviewHelperProps) {
   const [rating, setRating] = React.useState<number>(0);
   const [language, setLanguage] = React.useState<ReviewLanguage>(defaultLanguage);
@@ -48,6 +53,8 @@ export function ReviewHelperClient({
   const [feedbackPhone, setFeedbackPhone] = React.useState("");
   const [feedbackText, setFeedbackText] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+  const [aiLoading, setAiLoading] = React.useState(false);
+  const [aiSource, setAiSource] = React.useState<"gemini" | "smart">("smart");
   const [copied, setCopied] = React.useState(false);
   const [submittedState, setSubmittedState] = React.useState<null | "internal" | "google">(null);
 
@@ -57,17 +64,51 @@ export function ReviewHelperClient({
   // Regenerate fresh unique text whenever user picks 4-5★, language, tags, or shuffle
   React.useEffect(() => {
     if (!isHigh) return;
+    let cancelled = false;
+    const chosen = selectedTags.length > 0 ? selectedTags : highlights.slice(0, 2);
+
+    // Show instant draft immediately so customer never stares at an empty box
     setReviewText(
       generateSmartReview({
         businessName,
         category,
-        highlights: selectedTags.length > 0 ? selectedTags : highlights.slice(0, 2),
+        highlights: chosen,
         language,
         rating,
         nonce,
       })
     );
-  }, [isHigh, businessName, category, selectedTags, highlights, language, rating, nonce]);
+
+    if (!hasGeminiKey) {
+      setAiSource("smart");
+      setAiLoading(false);
+      return;
+    }
+
+    setAiLoading(true);
+    generateBusinessAiReviewAction({
+      productId,
+      rating,
+      selectedTags: chosen,
+      language,
+      nonce,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setReviewText(res.review);
+        setAiSource(res.source);
+      })
+      .catch(() => {
+        if (!cancelled) setAiSource("smart");
+      })
+      .finally(() => {
+        if (!cancelled) setAiLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isHigh, hasGeminiKey, productId, businessName, category, selectedTags, highlights, language, rating, nonce]);
 
   function toggleTag(tag: string) {
     setSelectedTags((prev) =>
@@ -331,7 +372,8 @@ export function ReviewHelperClient({
               <div className="mt-6 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
-                    <Sparkles className="h-3.5 w-3.5" /> Suggested Review
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {aiLoading ? "Writing fresh AI review…" : aiSource === "gemini" ? "AI Crafted Review" : "Suggested Review"}
                   </span>
                   <div className="inline-flex rounded-lg border border-white/15 bg-black/30 p-0.5 text-[10px] font-semibold">
                     {(["english", "hinglish", "hindi"] as ReviewLanguage[]).map((lang) => (

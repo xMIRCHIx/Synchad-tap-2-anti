@@ -45,6 +45,8 @@ interface PortalReviewProfile {
   highlights: string[];
   language: ReviewLanguage;
   google_review_url: string | null;
+  has_gemini_key?: boolean;
+  gemini_key_hint?: string | null;
 }
 
 interface PortalReviewItem {
@@ -105,6 +107,7 @@ export function PortalDashboardClient({
     return map;
   });
   const [savingProfileId, setSavingProfileId] = React.useState<string | null>(null);
+  const [geminiDrafts, setGeminiDrafts] = React.useState<Record<string, string>>({});
 
   const totalScans = products.reduce((s, p) => s + Number(p.qr_scan_count || 0), 0);
   const totalTaps = products.reduce((s, p) => s + Number(p.nfc_tap_count || 0), 0);
@@ -140,7 +143,7 @@ export function PortalDashboardClient({
     }
   }
 
-  async function handleSaveProfile(product: PortalProduct, alsoActivateHelper: boolean) {
+  async function handleSaveProfile(product: PortalProduct, alsoActivateHelper: boolean, clearKey = false) {
     const draft = profileDrafts[product.id];
     if (!draft) return;
     setSavingProfileId(product.id);
@@ -152,18 +155,29 @@ export function PortalDashboardClient({
         highlights: draft.highlights,
         language: draft.language,
         google_review_url: draft.google_review_url || "",
+        gemini_api_key: geminiDrafts[product.id] || undefined,
+        clear_gemini_key: clearKey,
       });
       if (res.error) {
         toast.error(res.error);
         return;
       }
+      setProfileDrafts((prev) => ({
+        ...prev,
+        [product.id]: {
+          ...draft,
+          has_gemini_key: res.has_gemini_key,
+          gemini_key_hint: res.gemini_key_hint,
+        },
+      }));
+      setGeminiDrafts((prev) => ({ ...prev, [product.id]: "" }));
       if (alsoActivateHelper) {
         const helperUrl = `${baseUrl.replace(/\/+$/, "")}/r/${product.qr_short_code}`;
         await handleSaveLink(product, helperUrl);
       } else {
-        toast.success("Review Helper profile saved!");
+        toast.success(clearKey ? "Gemini key removed." : "Review Helper profile saved!");
       }
-      setProfileOpenId(null);
+      if (!clearKey) setProfileOpenId(null);
     } finally {
       setSavingProfileId(null);
     }
@@ -454,6 +468,42 @@ export function PortalDashboardClient({
                             placeholder="delicious coffee, fast service, polite staff, clean ambience"
                             className="h-9 w-full rounded-lg border border-white/15 bg-black/35 px-3 text-xs text-white"
                           />
+                        </div>
+
+                        <div className="rounded-lg border border-white/10 bg-black/25 p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="text-[11px] font-medium text-teal-200">
+                              Own Gemini API Key (Optional — Free at aistudio.google.com)
+                            </label>
+                            {draft.has_gemini_key && (
+                              <span className="inline-flex items-center gap-2 text-[10px] font-mono text-emerald-300">
+                                Saved {draft.gemini_key_hint || "key"}
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveProfile(p, false, true)}
+                                  className="cursor-pointer text-rose-300 underline"
+                                >
+                                  Remove
+                                </button>
+                              </span>
+                            )}
+                          </div>
+                          <input
+                            type="password"
+                            value={geminiDrafts[p.id] || ""}
+                            onChange={(e) =>
+                              setGeminiDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                            }
+                            placeholder={
+                              draft.has_gemini_key
+                                ? "Paste a new key to replace existing key…"
+                                : "AIzaSy… (leave blank to use built-in free generator)"
+                            }
+                            className="h-9 w-full rounded-lg border border-white/15 bg-black/40 px-3 font-mono text-[11px] text-white placeholder:text-slate-500"
+                          />
+                          <p className="text-[10px] text-slate-500">
+                            Stored securely server-side only (never exposed to customers). Used only for your business&apos;s reviews.
+                          </p>
                         </div>
 
                         <div className="flex flex-wrap gap-2 pt-1">

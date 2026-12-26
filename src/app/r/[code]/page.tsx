@@ -83,6 +83,11 @@ export default async function PublicReviewHelperPage({
       ? res.product.destination_url
       : null);
 
+  const hasGeminiKey = Boolean(
+    (typeof res.profile?.gemini_api_key === "string" && res.profile.gemini_api_key.trim()) ||
+      process.env.GEMINI_API_KEY?.trim()
+  );
+
   return (
     <ReviewHelperClient
       productId={res.product.id}
@@ -91,6 +96,7 @@ export default async function PublicReviewHelperPage({
       highlights={highlights}
       defaultLanguage={language}
       googleReviewUrl={googleReviewUrl}
+      hasGeminiKey={hasGeminiKey}
     />
   );
 }
