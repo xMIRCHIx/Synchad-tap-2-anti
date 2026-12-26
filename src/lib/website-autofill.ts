@@ -194,8 +194,12 @@ const CATEGORY_KEYWORDS: { id: BusinessCategory; words: string[] }[] = [
     words: ["jewel", "jewelry", "jewellery", "gold", "silver", "diamond", "optical", "eyewear", "glasses", "watch"],
   },
   {
+    id: "computer_shop",
+    words: ["computer", "laptop", "pc build", "desktop", "printer", "cctv", "graphics card", "motherboard", "ssd", "ram", "it store", "keyboard", "monitor"],
+  },
+  {
     id: "mobile_tech",
-    words: ["mobile", "iphone", "smartphone", "laptop", "computer", "repair", "gadget", "electronics", "screen replacement"],
+    words: ["mobile", "iphone", "smartphone", "repair", "gadget", "electronics", "screen replacement"],
   },
   {
     id: "electronics_furniture",

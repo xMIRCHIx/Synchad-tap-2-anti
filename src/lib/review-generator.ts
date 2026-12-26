@@ -11,6 +11,7 @@ export type BusinessCategory =
   | "hotel_resort"
   | "gym_fitness"
   | "jewelry_optical"
+  | "computer_shop"
   | "mobile_tech"
   | "electronics_furniture"
   | "retail_boutique"
@@ -90,6 +91,18 @@ export const BUSINESS_CATEGORIES: CategoryMeta[] = [
     id: "jewelry_optical",
     label: "Jewelry / Optical / Watch",
     defaultHighlights: ["stunning designs", "genuine quality", "patient staff", "great finishing", "fair pricing"],
+  },
+  {
+    id: "computer_shop",
+    label: "Computer / Laptop / CCTV / IT Shop",
+    defaultHighlights: [
+      "genuine parts",
+      "fast repair",
+      "honest pricing",
+      "helpful guidance",
+      "wide accessories range",
+      "neat setup",
+    ],
   },
   {
     id: "mobile_tech",
@@ -176,6 +189,7 @@ function categoryNoun(category: string, lang: ReviewLanguage): string {
     hotel_resort: { english: "stay", hinglish: "hotel", hindi: "होटल" },
     gym_fitness: { english: "gym", hinglish: "gym", hindi: "जिम" },
     jewelry_optical: { english: "showroom", hinglish: "showroom", hindi: "शोरूम" },
+    computer_shop: { english: "computer store", hinglish: "computer shop", hindi: "कंप्यूटर शॉप" },
     mobile_tech: { english: "store", hinglish: "shop", hindi: "शॉप" },
     electronics_furniture: { english: "showroom", hinglish: "showroom", hindi: "शोरूम" },
     retail_boutique: { english: "store", hinglish: "shop", hindi: "शॉप" },
