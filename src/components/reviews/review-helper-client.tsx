@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  ArrowUpRight,
   Check,
   CheckCircle2,
   Copy,
@@ -10,8 +11,6 @@ import {
   Moon,
   RefreshCw,
   Send,
-  ShieldCheck,
-  Sparkles,
   Star,
   Sun,
 } from "lucide-react";
@@ -36,12 +35,12 @@ export interface ReviewHelperProps {
   hasGeminiKey?: boolean;
 }
 
-const STAR_MOODS: Record<number, { title: string; note: string }> = {
-  1: { title: "Rough visit", note: "Tell the owner directly so we can fix it" },
-  2: { title: "Could be better", note: "Share quick private notes with management" },
-  3: { title: "It was okay", note: "Help us make your next visit 5-star worthy" },
-  4: { title: "Great experience!", note: "One tap copies your tailored Google review" },
-  5: { title: "Loved everything!", note: "Thank you — post on Google in 2 seconds" },
+const STAR_LABELS: Record<number, { title: string; sub: string }> = {
+  1: { title: "Not satisfied", sub: "Share privately with the owner so we can fix it" },
+  2: { title: "Could be better", sub: "Tell us privately how we can improve" },
+  3: { title: "It was okay", sub: "Send a quick private note to management" },
+  4: { title: "Great visit!", sub: "Tap below to copy & post your review on Google" },
+  5: { title: "Loved it!", sub: "Thank you! Copy & post on Google in one tap" },
 };
 
 export function ReviewHelperClient({
@@ -53,6 +52,7 @@ export function ReviewHelperClient({
   googleReviewUrl,
   hasGeminiKey = false,
 }: ReviewHelperProps) {
+  // Always default to crisp Light Mode (no sci-fi dark grids)
   const [mode, setMode] = React.useState<"light" | "dark">("light");
   const [rating, setRating] = React.useState<number>(0);
   const [hoverStar, setHoverStar] = React.useState<number>(0);
@@ -68,20 +68,17 @@ export function ReviewHelperClient({
   const [feedbackText, setFeedbackText] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [aiLoading, setAiLoading] = React.useState(false);
-  const [aiSource, setAiSource] = React.useState<"gemini" | "smart">("smart");
   const [copied, setCopied] = React.useState(false);
   const [submittedState, setSubmittedState] = React.useState<null | "internal" | "google">(null);
 
   React.useEffect(() => {
     try {
-      const saved = window.localStorage.getItem("tapsync-public-mode");
+      const saved = window.localStorage.getItem("tapsync-review-mode-v2");
       if (saved === "dark" || saved === "light") {
         setMode(saved);
-      } else if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
-        setMode("dark");
       }
     } catch {
-      // Ignore storage errors
+      // Keep light mode default
     }
   }, []);
 
@@ -89,7 +86,7 @@ export function ReviewHelperClient({
     setMode((prev) => {
       const next = prev === "dark" ? "light" : "dark";
       try {
-        window.localStorage.setItem("tapsync-public-mode", next);
+        window.localStorage.setItem("tapsync-review-mode-v2", next);
       } catch {
         // Ignore
       }
@@ -101,7 +98,8 @@ export function ReviewHelperClient({
   const isLow = rating >= 1 && rating <= 3;
   const isHigh = rating >= 4;
   const activeStar = hoverStar || rating;
-  const categoryShort = getCategoryMeta(category).label.split("/")[0]?.trim() || "Verified Business";
+  const categoryShort =
+    getCategoryMeta(category).label.split("/")[0]?.trim() || "Verified Business";
 
   React.useEffect(() => {
     if (!isHigh) return;
@@ -120,7 +118,6 @@ export function ReviewHelperClient({
     );
 
     if (!hasGeminiKey) {
-      setAiSource("smart");
       setAiLoading(false);
       return;
     }
@@ -134,12 +131,10 @@ export function ReviewHelperClient({
       nonce,
     })
       .then((res) => {
-        if (cancelled) return;
-        setReviewText(res.review);
-        setAiSource(res.source);
+        if (!cancelled) setReviewText(res.review);
       })
       .catch(() => {
-        if (!cancelled) setAiSource("smart");
+        // Built-in draft is already populated
       })
       .finally(() => {
         if (!cancelled) setAiLoading(false);
@@ -199,7 +194,7 @@ export function ReviewHelperClient({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Ignore clipboard failures
+      // Ignore
     }
   }
 
@@ -210,7 +205,7 @@ export function ReviewHelperClient({
         await navigator.clipboard.writeText(reviewText);
         setCopied(true);
       } catch {
-        // Ignore clipboard denial
+        // Ignore
       }
 
       await submitCustomerReviewAction({
@@ -237,597 +232,452 @@ export function ReviewHelperClient({
     .map((w) => w[0]?.toUpperCase() || "")
     .join("");
 
-  const palette = isDark
+  const ui = isDark
     ? {
-        bg: "#0b0d11",
-        text: "#f5f1ea",
-        muted: "#9d968c",
-        cardBg: "rgba(20, 23, 29, 0.88)",
-        cardBorder: "rgba(226, 193, 128, 0.20)",
-        innerBg: "#11141a",
-        innerBorder: "#262b35",
-        accent: "#6ec4a7",
-        accentInk: "#071712",
-        gold: "#e2b86b",
-        gridStroke: "rgba(255, 255, 255, 0.04)",
+        bg: "#0b0f0e",
+        card: "#131917",
+        subtle: "#1a221f",
+        border: "#25302c",
+        text: "#f3f6f5",
+        muted: "#92a09b",
+        accent: "#22a06b",
+        accentSoft: "rgba(34, 160, 107, 0.16)",
       }
     : {
-        bg: "#f5efe4",
-        text: "#1d1915",
-        muted: "#6d6357",
-        cardBg: "rgba(255, 253, 249, 0.94)",
-        cardBorder: "rgba(182, 146, 86, 0.28)",
-        innerBg: "#faf6ee",
-        innerBorder: "#e2d8c7",
-        accent: "#2c5e4f",
-        accentInk: "#fdfbf7",
-        gold: "#b8842f",
-        gridStroke: "rgba(29, 25, 21, 0.045)",
+        bg: "#f3f6f4",
+        card: "#ffffff",
+        subtle: "#f6f8f7",
+        border: "#e5ece9",
+        text: "#111827",
+        muted: "#667085",
+        accent: "#146c43",
+        accentSoft: "#e8f5ee",
       };
 
   return (
     <div
-      className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-hidden px-4 py-10 transition-colors duration-200"
-      style={{
-        backgroundColor: palette.bg,
-        color: palette.text,
-      }}
+      className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 py-10"
+      style={{ backgroundColor: ui.bg, color: ui.text }}
     >
-      {/* Ambient Moving Decor Stage */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        {/* Fine architectural grid */}
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `linear-gradient(to right, ${palette.gridStroke} 1px, transparent 1px), linear-gradient(to bottom, ${palette.gridStroke} 1px, transparent 1px)`,
-            backgroundSize: "38px 38px",
-            maskImage: "radial-gradient(ellipse 75% 65% at 50% 45%, #000 30%, transparent 85%)",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 75% 65% at 50% 45%, #000 30%, transparent 85%)",
-          }}
-        />
-
-        {/* Drifting Champagne & Botanical Orbs */}
-        <div
-          className="animate-aurora-a absolute -top-24 left-[8%] h-80 w-80 rounded-full"
-          style={{
-            background: isDark
-              ? "radial-gradient(circle, rgba(110,196,167,0.17) 0%, transparent 70%)"
-              : "radial-gradient(circle, rgba(44,94,79,0.14) 0%, transparent 70%)",
-          }}
-        />
-        <div
-          className="animate-aurora-b absolute -bottom-24 right-[6%] h-96 w-96 rounded-full"
-          style={{
-            background: isDark
-              ? "radial-gradient(circle, rgba(226,184,107,0.16) 0%, transparent 70%)"
-              : "radial-gradient(circle, rgba(196,144,62,0.18) 0%, transparent 70%)",
-          }}
-        />
-
-        {/* Subtle Orbital Halo Rings behind the Review Card */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-          <div
-            className="animate-orbit-slow h-[520px] w-[520px] rounded-full border border-dashed opacity-25"
-            style={{ borderColor: palette.gold }}
-          />
-        </div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-          <div
-            className="animate-orbit-reverse h-[640px] w-[640px] rounded-full border opacity-15"
-            style={{ borderColor: palette.accent }}
-          />
-        </div>
-
-        {/* Soft twinkling stars */}
-        <svg
-          className="animate-twinkle absolute top-[16%] left-[18%] h-4 w-4"
-          viewBox="0 0 24 24"
-          fill={palette.gold}
-        >
-          <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z" />
-        </svg>
-        <svg
-          className="animate-twinkle absolute top-[22%] right-[18%] h-3 w-3"
-          style={{ animationDelay: "1.6s" }}
-          viewBox="0 0 24 24"
-          fill={palette.accent}
-        >
-          <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z" />
-        </svg>
-        <svg
-          className="animate-twinkle absolute bottom-[18%] left-[22%] h-3 w-3"
-          style={{ animationDelay: "2.8s" }}
-          viewBox="0 0 24 24"
-          fill={palette.gold}
-        >
-          <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z" />
-        </svg>
-      </div>
-
-      {/* Top-Right Theme Switcher */}
-      <div className="fixed top-4 right-4 z-30">
+      {/* Top-Right Clean Pill Theme Toggle */}
+      <div className="fixed top-4 right-4 z-20">
         <button
           type="button"
           onClick={toggleMode}
-          aria-label="Switch light or dark theme"
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold shadow-sm backdrop-blur-md transition active:scale-95"
+          aria-label="Toggle theme"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-2xs transition active:scale-95"
           style={{
-            backgroundColor: palette.cardBg,
-            border: `1px solid ${palette.cardBorder}`,
-            color: palette.text,
+            backgroundColor: ui.card,
+            borderColor: ui.border,
+            color: ui.text,
           }}
         >
           {isDark ? (
             <>
-              <Sun className="h-3.5 w-3.5 text-[#e2b86b]" /> Light
+              <Sun className="h-3.5 w-3.5 text-amber-400" /> Light
             </>
           ) : (
             <>
-              <Moon className="h-3.5 w-3.5 text-[#2c5e4f]" /> Dark
+              <Moon className="h-3.5 w-3.5 text-[#146c43]" /> Dark
             </>
           )}
         </button>
       </div>
 
-      {/* Main Boutique Card */}
+      {/* Crisp Donezo Product Card */}
       <div
-        className="relative z-10 w-full max-w-[460px] animate-login-enter overflow-hidden rounded-[32px] p-6 backdrop-blur-xl sm:p-8"
-        style={{
-          backgroundColor: palette.cardBg,
-          border: `1px solid ${palette.cardBorder}`,
-          boxShadow: isDark
-            ? "0 32px 80px -24px rgba(0, 0, 0, 0.85), 0 1px 0 0 rgba(255, 248, 232, 0.08) inset"
-            : "0 30px 75px -28px rgba(42, 33, 20, 0.25), 0 1px 0 0 rgba(255, 255, 255, 0.9) inset",
-        }}
+        className="w-full max-w-[448px] animate-login-enter overflow-hidden rounded-[28px] border shadow-[0_18px_50px_-24px_rgba(16,24,40,0.16)]"
+        style={{ backgroundColor: ui.card, borderColor: ui.border }}
       >
-        {/* Top metallic champagne hairline */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-10 top-0 h-[2px] rounded-full opacity-80"
-          style={{
-            background: `linear-gradient(90deg, transparent, ${palette.gold}, transparent)`,
-          }}
-        />
+        {/* Top Donezo Forest Green Header Banner */}
+        <div className="bento-hero relative px-6 pt-7 pb-11 text-white">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold backdrop-blur-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+              {categoryShort}
+            </span>
 
-        {/* Header */}
-        <div className="flex flex-col items-center text-center">
-          {/* Verified Pill */}
-          <div
-            className="mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]"
-            style={{
-              backgroundColor: isDark ? "rgba(110,196,167,0.12)" : "#e6f0ec",
-              color: palette.accent,
-              border: `1px solid ${isDark ? "rgba(110,196,167,0.25)" : "rgba(44,94,79,0.18)"}`,
-            }}
-          >
-            <ShieldCheck className="h-3 w-3" />
-            {categoryShort}
+            {/* Official Google G Pill */}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#111827] shadow-2xs">
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24">
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.58-1.14 2.92-2.4 3.82v3.18h3.88c2.27-2.09 3.54-5.17 3.54-9.24z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.18c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.29C3.26 21.3 7.31 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.11c-.24-.72-.38-1.49-.38-2.11s.14-1.39.38-2.11V6.6H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.4l3.99-3.29z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.6l3.99 3.29c.95-2.85 3.6-4.96 6.72-4.96z"
+                />
+              </svg>
+              Reviews
+            </span>
           </div>
 
-          {/* Monogram Emblem */}
-          <div className="relative flex items-center justify-center">
-            <span
-              aria-hidden="true"
-              className="animate-radar pointer-events-none absolute h-18 w-18 rounded-2xl border opacity-45"
-              style={{ borderColor: palette.gold }}
-            />
-            <div
-              className="animate-float-calm relative flex h-18 w-18 items-center justify-center rounded-2xl p-[2px] shadow-lg"
-              style={{
-                background: `linear-gradient(135deg, ${palette.gold}, ${palette.accent})`,
-              }}
-            >
-              <div
-                className="flex h-full w-full items-center justify-center rounded-[14px] font-serif text-xl font-semibold tracking-tight"
-                style={{
-                  backgroundColor: isDark ? "#151922" : "#fffdfa",
-                  color: palette.text,
-                }}
-              >
-                {initials || "TS"}
-              </div>
-            </div>
+          <div className="mt-4">
+            <h1 className="text-[24px] font-bold leading-snug tracking-tight text-white">
+              {businessName}
+            </h1>
+            <p className="mt-1 text-xs text-white/80">
+              How was your experience with us today?
+            </p>
           </div>
-
-          <h1 className="mt-4 font-serif text-[28px] font-semibold leading-tight tracking-tight">
-            {businessName}
-          </h1>
-          <p className="mt-1.5 max-w-[320px] text-xs leading-relaxed" style={{ color: palette.muted }}>
-            Your feedback shapes what we do best. Tap a star below — it takes just a few seconds.
-          </p>
         </div>
 
-        {/* Submitted Confirmation States */}
-        {submittedState === "internal" ? (
-          <div
-            className="mt-7 rounded-2xl p-6 text-center"
-            style={{
-              backgroundColor: isDark ? "rgba(110,196,167,0.10)" : "#e8f2ed",
-              border: `1px solid ${isDark ? "rgba(110,196,167,0.28)" : "#c5dcd0"}`,
-            }}
-          >
-            <CheckCircle2 className="mx-auto h-10 w-10" style={{ color: palette.accent }} />
-            <h2 className="mt-3 font-serif text-lg font-medium">
-              Thank you for telling us
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed" style={{ color: palette.muted }}>
-              Your note has been shared privately with the owner so we can make your next visit genuinely great.
-            </p>
-            {googleReviewUrl && (
-              <a
-                href={googleReviewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-medium underline underline-offset-4 opacity-80 hover:opacity-100"
-                style={{ color: palette.muted }}
+        {/* Overlapping Floating Avatar + Card Body */}
+        <div className="relative px-6 pb-6">
+          <div className="-mt-6 mb-3 flex items-end justify-between">
+            <div
+              className="flex h-12 w-12 items-center justify-center rounded-2xl border-4 text-sm font-extrabold shadow-sm"
+              style={{
+                backgroundColor: ui.accentSoft,
+                borderColor: ui.card,
+                color: ui.accent,
+              }}
+            >
+              {initials || "TS"}
+            </div>
+            {rating > 0 && !submittedState && (
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
               >
-                Still want to post on Google? <ExternalLink className="h-3 w-3" />
-              </a>
+                {rating}.0 ★ Selected
+              </span>
             )}
           </div>
-        ) : submittedState === "google" ? (
-          <div
-            className="mt-7 rounded-2xl p-6 text-center"
-            style={{
-              backgroundColor: isDark ? "rgba(226,184,107,0.10)" : "#f8efe0",
-              border: `1px solid ${isDark ? "rgba(226,184,107,0.30)" : "#e6d3b3"}`,
-            }}
-          >
-            <CheckCircle2 className="mx-auto h-10 w-10" style={{ color: palette.gold }} />
-            <h2 className="mt-3 font-serif text-lg font-medium">
-              Review copied &amp; ready!
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed" style={{ color: palette.muted }}>
-              Just tap <strong>Paste</strong> on the Google Review page that opened. Thank you for supporting {businessName}!
-            </p>
-            {googleReviewUrl && (
-              <a
-                href={googleReviewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition active:scale-[0.98]"
+
+          {/* Submitted States */}
+          {submittedState === "internal" ? (
+            <div
+              className="mt-2 rounded-2xl border p-6 text-center"
+              style={{ backgroundColor: ui.subtle, borderColor: ui.border }}
+            >
+              <CheckCircle2 className="mx-auto h-10 w-10" style={{ color: ui.accent }} />
+              <h2 className="mt-3 text-base font-bold">Thank you for letting us know</h2>
+              <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
+                Your message was sent directly to the owner so we can make things right.
+              </p>
+              {googleReviewUrl && (
+                <a
+                  href={googleReviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-1 text-[11px] font-medium underline underline-offset-4"
+                  style={{ color: ui.muted }}
+                >
+                  Continue to Google anyway <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+          ) : submittedState === "google" ? (
+            <div
+              className="mt-2 rounded-2xl border p-6 text-center"
+              style={{ backgroundColor: ui.subtle, borderColor: ui.border }}
+            >
+              <CheckCircle2 className="mx-auto h-10 w-10" style={{ color: ui.accent }} />
+              <h2 className="mt-3 text-base font-bold">Review copied to clipboard!</h2>
+              <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
+                Tap <strong>Paste</strong> in the Google Review box that just opened. Thank you for supporting {businessName}!
+              </p>
+              {googleReviewUrl && (
+                <a
+                  href={googleReviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bento-hero mt-4 inline-flex h-10.5 w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold text-white"
+                >
+                  Open Google Reviews <ArrowUpRight className="h-4 w-4" />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={handleCopyOnly}
+                className="mt-2 inline-flex h-9.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border text-xs font-semibold"
                 style={{
-                  backgroundColor: palette.accent,
-                  color: palette.accentInk,
+                  backgroundColor: ui.card,
+                  borderColor: ui.border,
+                  color: ui.text,
                 }}
               >
-                Open Google Reviews Again <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={handleCopyOnly}
-              className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium transition"
-              style={{
-                backgroundColor: palette.innerBg,
-                border: `1px solid ${palette.innerBorder}`,
-                color: palette.text,
-              }}
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5" style={{ color: palette.accent }} />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              {copied ? "Copied to clipboard!" : "Copy review text again"}
-            </button>
-          </div>
-        ) : (
-          <>
-            {/* Interactive 5-Star Stage */}
-            <div
-              className="mt-6 rounded-2xl p-4 text-center transition-colors"
-              style={{
-                backgroundColor: palette.innerBg,
-                border: `1px solid ${palette.innerBorder}`,
-              }}
-              onMouseLeave={() => setHoverStar(0)}
-            >
-              <div className="flex items-center justify-center gap-2 sm:gap-2.5">
-                {[1, 2, 3, 4, 5].map((n) => {
-                  const filled = n <= activeStar;
-                  const selected = n === rating;
-                  return (
-                    <button
-                      key={n}
-                      type="button"
-                      onMouseEnter={() => setHoverStar(n)}
-                      onClick={() => setRating(n)}
-                      aria-label={`Rate ${n} star`}
-                      className="group relative cursor-pointer rounded-2xl p-2 transition-all duration-150 hover:-translate-y-0.5 hover:scale-110 active:scale-95"
-                      style={{
-                        backgroundColor: filled
-                          ? isDark
-                            ? "rgba(226,184,107,0.14)"
-                            : "rgba(184,132,47,0.12)"
-                          : "transparent",
-                        boxShadow: selected ? `0 0 0 1.5px ${palette.gold}` : undefined,
-                      }}
-                    >
-                      <Star
-                        className="h-8 w-8 sm:h-9 sm:w-9 transition-all duration-150"
-                        fill={filled ? "#e0a946" : "transparent"}
-                        stroke={filled ? "#c68e2c" : isDark ? "#525866" : "#bfb3a0"}
-                        strokeWidth={1.65}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-2.5 min-h-[34px]">
-                {activeStar > 0 ? (
-                  <div>
-                    <div className="text-xs font-semibold" style={{ color: palette.text }}>
-                      {STAR_MOODS[activeStar]?.title}
-                    </div>
-                    <div className="text-[11px]" style={{ color: palette.muted }}>
-                      {STAR_MOODS[activeStar]?.note}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="pt-1.5 text-[11px]" style={{ color: palette.muted }}>
-                    Tap 1 to 5 stars to begin
-                  </p>
-                )}
-              </div>
+                {copied ? <Check className="h-3.5 w-3.5" style={{ color: ui.accent }} /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? "Copied!" : "Copy text again"}
+              </button>
             </div>
-
-            {/* 1-3 Stars: Private Owner Feedback Inbox */}
-            {isLow && (
-              <form onSubmit={handleSendPrivateFeedback} className="mt-5 space-y-3.5 animate-login-enter">
-                <div
-                  className="rounded-xl p-3 text-center text-xs"
-                  style={{
-                    backgroundColor: isDark ? "rgba(226,184,107,0.10)" : "#f8efe0",
-                    border: `1px solid ${isDark ? "rgba(226,184,107,0.25)" : "#e7d4b5"}`,
-                    color: isDark ? "#f1d49b" : "#6e4e1c",
-                  }}
-                >
-                  <MessageSquareHeart className="mx-auto mb-1 h-4 w-4" style={{ color: palette.gold }} />
-                  We truly want to improve. Send a private note directly to the owner:
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {LOW_RATING_TAGS.map((tag) => {
-                    const active = lowTags.includes(tag);
+          ) : (
+            <>
+              {/* Clean 5-Star Selector Box */}
+              <div
+                className="rounded-2xl border p-4 text-center"
+                style={{ backgroundColor: ui.subtle, borderColor: ui.border }}
+                onMouseLeave={() => setHoverStar(0)}
+              >
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                  {[1, 2, 3, 4, 5].map((n) => {
+                    const filled = n <= activeStar;
                     return (
                       <button
-                        key={tag}
+                        key={n}
                         type="button"
-                        onClick={() => toggleLowTag(tag)}
-                        className="cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium transition"
-                        style={{
-                          backgroundColor: active
-                            ? isDark
-                              ? "rgba(226,184,107,0.22)"
-                              : "#efe0c4"
-                            : palette.innerBg,
-                          border: `1px solid ${active ? palette.gold : palette.innerBorder}`,
-                          color: palette.text,
-                        }}
+                        onMouseEnter={() => setHoverStar(n)}
+                        onClick={() => setRating(n)}
+                        aria-label={`Rate ${n} stars`}
+                        className="cursor-pointer rounded-xl p-1.5 transition-transform duration-150 hover:scale-110 active:scale-95"
                       >
-                        {active ? "✓ " : ""}
-                        {tag}
+                        <Star
+                          className="h-9 w-9 transition-colors"
+                          fill={filled ? "#f59e0b" : "transparent"}
+                          stroke={filled ? "#f59e0b" : isDark ? "#4b5853" : "#cbd5d1"}
+                          strokeWidth={1.75}
+                        />
                       </button>
                     );
                   })}
                 </div>
 
-                <textarea
-                  rows={3}
-                  value={feedbackText}
-                  onChange={(e) => setFeedbackText(e.target.value)}
-                  placeholder="Tell us what went wrong so we can make it right..."
-                  className="w-full rounded-xl p-3 text-xs focus:outline-none"
-                  style={{
-                    backgroundColor: palette.innerBg,
-                    border: `1px solid ${palette.innerBorder}`,
-                    color: palette.text,
-                  }}
-                />
-
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={feedbackName}
-                    onChange={(e) => setFeedbackName(e.target.value)}
-                    placeholder="Your name (optional)"
-                    className="h-9 rounded-xl px-3 text-xs focus:outline-none"
-                    style={{
-                      backgroundColor: palette.innerBg,
-                      border: `1px solid ${palette.innerBorder}`,
-                      color: palette.text,
-                    }}
-                  />
-                  <input
-                    value={feedbackPhone}
-                    onChange={(e) => setFeedbackPhone(e.target.value)}
-                    placeholder="Phone (optional)"
-                    className="h-9 rounded-xl px-3 text-xs focus:outline-none"
-                    style={{
-                      backgroundColor: palette.innerBg,
-                      border: `1px solid ${palette.innerBorder}`,
-                      color: palette.text,
-                    }}
-                  />
+                <div className="mt-2 min-h-[32px]">
+                  {activeStar > 0 ? (
+                    <>
+                      <div className="text-xs font-bold">{STAR_LABELS[activeStar]?.title}</div>
+                      <div className="text-[11px]" style={{ color: ui.muted }}>
+                        {STAR_LABELS[activeStar]?.sub}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="pt-1.5 text-xs font-medium" style={{ color: ui.muted }}>
+                      Tap a star to rate your visit
+                    </p>
+                  )}
                 </div>
+              </div>
 
-                <button
-                  type="submit"
-                  disabled={submitting || (!feedbackText.trim() && lowTags.length === 0)}
-                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50"
-                  style={{
-                    backgroundColor: palette.gold,
-                    color: isDark ? "#1a1204" : "#fffdfa",
-                  }}
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  {submitting ? "Sending…" : "Send Private Note to Owner"}
-                </button>
-
-                {googleReviewUrl && (
-                  <div className="pt-1 text-center">
-                    <a
-                      href={googleReviewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] underline underline-offset-4 opacity-75 hover:opacity-100"
-                      style={{ color: palette.muted }}
-                    >
-                      Prefer to post directly on Google?
-                    </a>
-                  </div>
-                )}
-              </form>
-            )}
-
-            {/* 4-5 Stars: Tailored Review Assistant + 1-Tap Copy & Google Redirect */}
-            {isHigh && (
-              <div className="mt-5 space-y-3.5 animate-login-enter">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold"
-                    style={{ color: palette.accent }}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    {aiLoading
-                      ? "Crafting a fresh note…"
-                      : aiSource === "gemini"
-                        ? "Personalised Review Draft"
-                        : "Ready-to-Post Draft"}
-                  </span>
+              {/* 1–3★ Private Feedback Form */}
+              {isLow && (
+                <form onSubmit={handleSendPrivateFeedback} className="mt-4 space-y-3 animate-login-enter">
                   <div
-                    className="inline-flex rounded-lg p-0.5 text-[10px] font-semibold"
+                    className="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium"
                     style={{
-                      backgroundColor: palette.innerBg,
-                      border: `1px solid ${palette.innerBorder}`,
+                      backgroundColor: isDark ? "rgba(245,158,11,0.12)" : "#fffbeb",
+                      borderColor: isDark ? "rgba(245,158,11,0.3)" : "#fde68a",
+                      color: isDark ? "#fcd34d" : "#92400e",
                     }}
                   >
-                    {(["english", "hinglish", "hindi"] as ReviewLanguage[]).map((lang) => {
-                      const active = language === lang;
-                      return (
-                        <button
-                          key={lang}
-                          type="button"
-                          onClick={() => setLanguage(lang)}
-                          className="cursor-pointer rounded-md px-2.5 py-1 capitalize transition"
-                          style={{
-                            backgroundColor: active ? palette.accent : "transparent",
-                            color: active ? palette.accentInk : palette.muted,
-                          }}
-                        >
-                          {lang}
-                        </button>
-                      );
-                    })}
+                    <MessageSquareHeart className="h-4 w-4 shrink-0" />
+                    <span>Tell the owner directly so we can improve immediately:</span>
                   </div>
-                </div>
 
-                {/* Highlight chips */}
-                {highlights.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
-                    {highlights.map((tag) => {
-                      const active = selectedTags.includes(tag);
+                    {LOW_RATING_TAGS.map((tag) => {
+                      const active = lowTags.includes(tag);
                       return (
                         <button
                           key={tag}
                           type="button"
-                          onClick={() => toggleTag(tag)}
-                          className="cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition"
+                          onClick={() => toggleLowTag(tag)}
+                          className="cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition"
                           style={{
-                            backgroundColor: active
-                              ? isDark
-                                ? "rgba(110,196,167,0.18)"
-                                : "#e4f0eb"
-                              : palette.innerBg,
-                            border: `1px solid ${active ? palette.accent : palette.innerBorder}`,
-                            color: active ? palette.accent : palette.muted,
+                            backgroundColor: active ? ui.accent : ui.subtle,
+                            borderColor: active ? ui.accent : ui.border,
+                            color: active ? "#ffffff" : ui.text,
                           }}
                         >
-                          {active ? "✓ " : "+ "}
                           {tag}
                         </button>
                       );
                     })}
                   </div>
-                )}
 
-                <div className="relative">
+                  <textarea
+                    rows={3}
+                    value={feedbackText}
+                    onChange={(e) => setFeedbackText(e.target.value)}
+                    placeholder="What could we have done better?"
+                    className="w-full rounded-xl border p-3 text-xs focus:outline-none"
+                    style={{
+                      backgroundColor: ui.subtle,
+                      borderColor: ui.border,
+                      color: ui.text,
+                    }}
+                  />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={feedbackName}
+                      onChange={(e) => setFeedbackName(e.target.value)}
+                      placeholder="Your name (optional)"
+                      className="h-9.5 rounded-xl border px-3 text-xs focus:outline-none"
+                      style={{
+                        backgroundColor: ui.subtle,
+                        borderColor: ui.border,
+                        color: ui.text,
+                      }}
+                    />
+                    <input
+                      value={feedbackPhone}
+                      onChange={(e) => setFeedbackPhone(e.target.value)}
+                      placeholder="Phone (optional)"
+                      className="h-9.5 rounded-xl border px-3 text-xs focus:outline-none"
+                      style={{
+                        backgroundColor: ui.subtle,
+                        borderColor: ui.border,
+                        color: ui.text,
+                      }}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting || (!feedbackText.trim() && lowTags.length === 0)}
+                    className="bento-hero inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-xs font-semibold text-white transition hover:opacity-95 disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {submitting ? "Sending…" : "Send Feedback to Owner"}
+                  </button>
+
+                  {googleReviewUrl && (
+                    <div className="text-center">
+                      <a
+                        href={googleReviewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] underline underline-offset-4"
+                        style={{ color: ui.muted }}
+                      >
+                        Post directly on Google instead
+                      </a>
+                    </div>
+                  )}
+                </form>
+              )}
+
+              {/* 4–5★ Ready-to-Post Google Review Helper */}
+              {isHigh && (
+                <div className="mt-4 space-y-3 animate-login-enter">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">
+                      {aiLoading ? "Writing fresh review…" : "Quick Review Draft"}
+                    </span>
+                    <div
+                      className="inline-flex rounded-full border p-0.5 text-[10.5px] font-semibold"
+                      style={{ backgroundColor: ui.subtle, borderColor: ui.border }}
+                    >
+                      {(["english", "hinglish", "hindi"] as ReviewLanguage[]).map((lang) => {
+                        const active = language === lang;
+                        return (
+                          <button
+                            key={lang}
+                            type="button"
+                            onClick={() => setLanguage(lang)}
+                            className="cursor-pointer rounded-full px-2.5 py-0.5 capitalize transition"
+                            style={{
+                              backgroundColor: active ? ui.accent : "transparent",
+                              color: active ? "#ffffff" : ui.muted,
+                            }}
+                          >
+                            {lang}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {highlights.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {highlights.map((tag) => {
+                        const active = selectedTags.includes(tag);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => toggleTag(tag)}
+                            className="cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize transition"
+                            style={{
+                              backgroundColor: active ? ui.accentSoft : ui.subtle,
+                              borderColor: active ? ui.accent : ui.border,
+                              color: active ? ui.accent : ui.muted,
+                            }}
+                          >
+                            {active ? "✓ " : "+ "}
+                            {tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <textarea
                     rows={4}
                     value={reviewText}
                     onChange={(e) => setReviewText(e.target.value)}
-                    className="w-full rounded-2xl p-3.5 text-xs leading-relaxed focus:outline-none"
+                    className="w-full rounded-2xl border p-3.5 text-xs leading-relaxed focus:outline-none"
                     style={{
-                      backgroundColor: palette.innerBg,
-                      border: `1px solid ${palette.innerBorder}`,
-                      color: palette.text,
+                      backgroundColor: ui.subtle,
+                      borderColor: ui.border,
+                      color: ui.text,
                     }}
                   />
-                </div>
 
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setNonce((n) => n + 1)}
-                    className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition active:scale-95"
-                    style={{
-                      backgroundColor: palette.innerBg,
-                      border: `1px solid ${palette.innerBorder}`,
-                      color: palette.text,
-                    }}
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${aiLoading ? "animate-spin" : ""}`} />
-                    Shuffle
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopyAndOpenGoogle}
-                    disabled={submitting}
-                    className="relative inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl px-4 text-xs font-bold shadow-lg transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
-                    style={{
-                      backgroundColor: palette.accent,
-                      color: palette.accentInk,
-                    }}
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    {submitting
-                      ? "Opening Google…"
-                      : googleReviewUrl
-                        ? "Copy & Post on Google"
-                        : "Save & Copy Review"}
-                  </button>
-                </div>
-
-                {googleReviewUrl && (
-                  <div className="text-center">
-                    <a
-                      href={googleReviewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] underline underline-offset-4 opacity-75 hover:opacity-100"
-                      style={{ color: palette.muted }}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNonce((n) => n + 1)}
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition active:scale-95"
+                      style={{
+                        backgroundColor: ui.subtle,
+                        borderColor: ui.border,
+                        color: ui.text,
+                      }}
                     >
-                      Skip draft &amp; write my own on Google →
-                    </a>
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        )}
+                      <RefreshCw className={`h-3.5 w-3.5 ${aiLoading ? "animate-spin" : ""}`} />
+                      New Draft
+                    </button>
 
-        {/* Subtle Luxury Footer */}
-        <div
-          className="mt-7 flex items-center justify-center gap-2 border-t pt-4 text-[10.5px] font-medium tracking-wide"
-          style={{
-            borderColor: palette.innerBorder,
-            color: palette.muted,
-          }}
-        >
-          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: palette.accent }} />
-          TapSync Smart Stand · synchAD
+                    <button
+                      type="button"
+                      onClick={handleCopyAndOpenGoogle}
+                      disabled={submitting}
+                      className="bento-hero inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold text-white transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      {submitting
+                        ? "Opening Google…"
+                        : googleReviewUrl
+                          ? "Copy & Post on Google"
+                          : "Save & Copy Review"}
+                    </button>
+                  </div>
+
+                  {googleReviewUrl && (
+                    <div className="text-center">
+                      <a
+                        href={googleReviewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-medium underline underline-offset-4"
+                        style={{ color: ui.muted }}
+                      >
+                        Write my own review on Google →
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          <div
+            className="mt-5 border-t pt-3.5 text-center text-[11px] font-medium"
+            style={{ borderColor: ui.border, color: ui.muted }}
+          >
+            TapSync · synchAD
+          </div>
         </div>
       </div>
     </div>

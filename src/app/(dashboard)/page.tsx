@@ -88,37 +88,37 @@ export default async function DashboardOverviewPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* Header — Donezo Dashboard Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-[28px] font-medium leading-tight tracking-tight text-foreground">
-            Overview
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-foreground">
+            Dashboard
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Live performance across your NFC tags, dynamic QR codes, and orders.
+            Plan, prioritize, and manage your smart NFC &amp; QR stands with ease.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href="/print-studio"
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition hover:border-border-strong hover:bg-surface-muted active:scale-[0.97]"
+            href="/products?new=1"
+            className="bento-hero inline-flex h-10 items-center gap-2 rounded-full px-4.5 text-xs font-semibold text-white transition hover:opacity-95 active:scale-[0.97]"
           >
-            <Printer className="h-4 w-4 text-muted" />
-            Print Studio
+            <Plus className="h-4 w-4" />
+            Add Product
           </Link>
           <Link
             href="/batches"
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition hover:border-border-strong hover:bg-surface-muted active:scale-[0.97]"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border-strong bg-surface px-4.5 text-xs font-semibold text-foreground transition hover:bg-surface-muted active:scale-[0.97]"
           >
             <Layers className="h-4 w-4 text-muted" />
-            Bulk Generate
+            Bulk Batch
           </Link>
           <Link
-            href="/products?new=1"
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-medium text-accent-ink shadow-sm transition hover:bg-accent-hover active:scale-[0.97]"
+            href="/sheet-print"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border-strong bg-surface px-4.5 text-xs font-semibold text-foreground transition hover:bg-surface-muted active:scale-[0.97]"
           >
-            <Plus className="h-4 w-4" />
-            New Product
+            <Printer className="h-4 w-4 text-muted" />
+            Sheet Print
           </Link>
         </div>
       </div>
@@ -157,12 +157,12 @@ export default async function DashboardOverviewPage() {
               </h2>
               <p className="text-xs text-muted">QR scans vs NFC taps in real time</p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-muted">
+            <div className="flex items-center gap-4 text-xs font-medium text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#0d9488]" /> QR Scans
+                <span className="h-2.5 w-2.5 rounded-full bg-[#146c43]" /> QR Scans
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#2563eb]" /> NFC Taps
+                <span className="h-2.5 w-2.5 rounded-full bg-[#52b788]" /> NFC Taps
               </span>
             </div>
           </div>

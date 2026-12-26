@@ -3,6 +3,8 @@
 import * as React from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
@@ -11,7 +13,6 @@ import {
   Nfc,
   QrCode,
   ShieldCheck,
-  Sparkles,
   Star,
   Sun,
   User,
@@ -28,14 +29,12 @@ export default function PortalLoginPage() {
 
   React.useEffect(() => {
     try {
-      const saved = window.localStorage.getItem("tapsync-portal-theme");
+      const saved = window.localStorage.getItem("tapsync-portal-mode-v2");
       if (saved === "dark" || saved === "light") {
         setMode(saved);
-      } else if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
-        setMode("dark");
       }
     } catch {
-      // Ignore
+      // Default stays crisp light mode
     }
   }, []);
 
@@ -43,7 +42,7 @@ export default function PortalLoginPage() {
     setMode((prev) => {
       const next = prev === "dark" ? "light" : "dark";
       try {
-        window.localStorage.setItem("tapsync-portal-theme", next);
+        window.localStorage.setItem("tapsync-portal-mode-v2", next);
       } catch {
         // Ignore
       }
@@ -70,110 +69,90 @@ export default function PortalLoginPage() {
   }
 
   const isDark = mode === "dark";
+  const ui = isDark
+    ? {
+        bg: "#0b0f0e",
+        panelBg: "#111615",
+        card: "#141a18",
+        input: "#0d1211",
+        border: "#232c29",
+        text: "#f3f6f5",
+        muted: "#919e99",
+      }
+    : {
+        bg: "#f5f7f6",
+        panelBg: "#ebf0ed",
+        card: "#ffffff",
+        input: "#f7f9f8",
+        border: "#e5ebe8",
+        text: "#111827",
+        muted: "#667085",
+      };
 
   return (
     <div
-      className="relative grid min-h-[100dvh] grid-cols-1 overflow-hidden lg:grid-cols-12"
-      style={{
-        backgroundColor: isDark ? "#0c0e12" : "#f5efe4",
-        color: isDark ? "#f5f1ea" : "#1c1815",
-      }}
+      className="relative grid min-h-[100dvh] grid-cols-1 lg:grid-cols-12"
+      style={{ backgroundColor: ui.bg, color: ui.text }}
     >
-      {/* Floating Theme Toggle */}
-      <div className="fixed top-4 right-4 z-30">
+      {/* Top-Right Theme Switcher */}
+      <div className="fixed top-5 right-5 z-30">
         <button
           type="button"
           onClick={toggleMode}
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold shadow-sm backdrop-blur-md transition active:scale-95"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-xs transition active:scale-95"
           style={{
-            backgroundColor: isDark ? "rgba(22,25,32,0.88)" : "rgba(255,253,249,0.92)",
-            borderColor: isDark ? "#2a303c" : "#dfd5c5",
-            color: isDark ? "#f5f1ea" : "#1c1815",
+            backgroundColor: ui.card,
+            borderColor: ui.border,
+            color: ui.text,
           }}
         >
           {isDark ? (
             <>
-              <Sun className="h-3.5 w-3.5 text-[#e2b86b]" /> Light
+              <Sun className="h-3.5 w-3.5 text-amber-400" /> Light
             </>
           ) : (
             <>
-              <Moon className="h-3.5 w-3.5 text-[#2c5e4f]" /> Dark
+              <Moon className="h-3.5 w-3.5 text-[#146c43]" /> Dark
             </>
           )}
         </button>
       </div>
 
-      {/* Left Sign-In Column */}
-      <div className="relative z-10 flex flex-col justify-between px-6 py-9 sm:px-12 lg:col-span-6 lg:px-16">
+      {/* Left Sign-In Form */}
+      <div className="flex flex-col justify-between px-6 py-9 sm:px-12 lg:col-span-6 lg:px-16">
         <div className="flex items-center gap-2.5">
-          <div
-            className="flex h-10 w-10 items-center justify-center rounded-xl border shadow-xs"
-            style={{
-              backgroundColor: isDark ? "#171b22" : "#fffdfa",
-              borderColor: isDark ? "#2b313d" : "#dfd5c5",
-              color: isDark ? "#6ec4a7" : "#2c5e4f",
-            }}
-          >
-            <Nfc className="h-5 w-5" strokeWidth={1.9} />
+          <div className="bento-hero flex h-10 w-10 items-center justify-center rounded-2xl text-white">
+            <Nfc className="h-5 w-5" strokeWidth={2.2} />
           </div>
           <div>
-            <div className="font-serif text-[17px] font-semibold leading-tight tracking-tight">
-              TapSync
-            </div>
-            <div
-              className="text-[10px] font-semibold uppercase tracking-[0.16em]"
-              style={{ color: isDark ? "#9c958b" : "#73695d" }}
-            >
-              Business Owner Portal
+            <div className="text-[17px] font-bold leading-tight tracking-tight">TapSync</div>
+            <div className="text-[10.5px] font-semibold uppercase tracking-wider" style={{ color: ui.muted }}>
+              Client Workspace
             </div>
           </div>
         </div>
 
         <div className="mx-auto my-10 w-full max-w-[400px] animate-login-enter">
-          <div
-            className="mb-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.12em]"
-            style={{
-              backgroundColor: isDark ? "rgba(110,196,167,0.12)" : "#e6f0ec",
-              borderColor: isDark ? "rgba(110,196,167,0.25)" : "rgba(44,94,79,0.2)",
-              color: isDark ? "#6ec4a7" : "#2c5e4f",
-            }}
-          >
-            <Sparkles className="h-3 w-3" /> Self-Service Control Center
-          </div>
-
-          <h1 className="font-serif text-[34px] font-medium leading-tight tracking-tight">
-            Manage your smart stands.
+          <h1 className="text-[30px] font-bold leading-tight tracking-tight">
+            Sign in to your portal
           </h1>
-          <p
-            className="mt-2 text-sm leading-relaxed"
-            style={{ color: isDark ? "#9d968c" : "#6c6256" }}
-          >
-            Switch destinations anytime, customize your Google Review assistant, and respond to private customer feedback.
+          <p className="mt-1.5 text-sm leading-relaxed" style={{ color: ui.muted }}>
+            Update your smart stand link, customize your Google Review page, and view customer ratings.
           </p>
 
           <form
             onSubmit={handleSubmit}
-            className="mt-7 space-y-4 rounded-[26px] border p-6"
-            style={{
-              backgroundColor: isDark ? "#14181f" : "#fffdfa",
-              borderColor: isDark ? "#262c37" : "#e3dacb",
-              boxShadow: isDark
-                ? "0 24px 60px -24px rgba(0,0,0,0.75)"
-                : "0 24px 55px -26px rgba(42,35,24,0.18)",
-            }}
+            className="mt-7 space-y-4 rounded-[24px] border p-6 shadow-xs"
+            style={{ backgroundColor: ui.card, borderColor: ui.border }}
           >
             <div>
-              <label
-                htmlFor="portal-id"
-                className="mb-1.5 block text-xs font-medium"
-                style={{ color: isDark ? "#d6cfc5" : "#3f3831" }}
-              >
-                Username / Card ID / Email
+              <label htmlFor="portal-id" className="mb-1.5 block text-xs font-semibold">
+                Username / Stand ID / Email
               </label>
               <div className="relative">
                 <User
                   className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
-                  style={{ color: isDark ? "#837d74" : "#857b6f" }}
+                  style={{ color: ui.muted }}
                 />
                 <input
                   id="portal-id"
@@ -181,29 +160,25 @@ export default function PortalLoginPage() {
                   autoComplete="username"
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value)}
-                  placeholder="e.g. ts-0002, royal_chai, or shop@email.com"
-                  className="h-11 w-full rounded-xl border pr-3 pl-10 font-mono text-sm transition-colors focus:outline-none"
+                  placeholder="e.g. ts-0002 or yourshop"
+                  className="h-11 w-full rounded-xl border pr-3 pl-10 font-mono text-sm focus:border-[#146c43] focus:outline-none"
                   style={{
-                    backgroundColor: isDark ? "#0f1217" : "#faf6ee",
-                    borderColor: isDark ? "#2a303c" : "#dfd5c5",
-                    color: isDark ? "#f5f1ea" : "#1c1815",
+                    backgroundColor: ui.input,
+                    borderColor: ui.border,
+                    color: ui.text,
                   }}
                 />
               </div>
             </div>
 
             <div>
-              <label
-                htmlFor="portal-pass"
-                className="mb-1.5 block text-xs font-medium"
-                style={{ color: isDark ? "#d6cfc5" : "#3f3831" }}
-              >
+              <label htmlFor="portal-pass" className="mb-1.5 block text-xs font-semibold">
                 Password
               </label>
               <div className="relative">
                 <Lock
                   className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
-                  style={{ color: isDark ? "#837d74" : "#857b6f" }}
+                  style={{ color: ui.muted }}
                 />
                 <input
                   id="portal-pass"
@@ -213,18 +188,18 @@ export default function PortalLoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="h-11 w-full rounded-xl border pr-11 pl-10 text-sm transition-colors focus:outline-none"
+                  className="h-11 w-full rounded-xl border pr-11 pl-10 text-sm focus:border-[#146c43] focus:outline-none"
                   style={{
-                    backgroundColor: isDark ? "#0f1217" : "#faf6ee",
-                    borderColor: isDark ? "#2a303c" : "#dfd5c5",
-                    color: isDark ? "#f5f1ea" : "#1c1815",
+                    backgroundColor: ui.input,
+                    borderColor: ui.border,
+                    color: ui.text,
                   }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
                   aria-label={showPass ? "Hide password" : "Show password"}
-                  className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg opacity-75 hover:opacity-100"
+                  className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg opacity-70 hover:opacity-100"
                 >
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -234,124 +209,97 @@ export default function PortalLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold shadow-md transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
-              style={{
-                backgroundColor: isDark ? "#6ec4a7" : "#2c5e4f",
-                color: isDark ? "#071812" : "#fdfbf7",
-              }}
+              className="bento-hero inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold text-white transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
             >
               {loading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Opening Dashboard…
+                  <Loader2 className="h-4 w-4 animate-spin" /> Signing in…
                 </>
               ) : (
                 <>
-                  Sign in to My Portal <ArrowRight className="h-4 w-4" />
+                  Open Dashboard <ArrowRight className="h-4 w-4" />
                 </>
               )}
             </button>
           </form>
         </div>
 
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 text-xs"
-          style={{ color: isDark ? "#837d74" : "#7a7064" }}
-        >
+        <div className="flex items-center justify-between text-xs" style={{ color: ui.muted }}>
           <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5" style={{ color: isDark ? "#6ec4a7" : "#2c5e4f" }} />
-            Encrypted card owner workspace
+            <ShieldCheck className="h-3.5 w-3.5 text-[#146c43]" />
+            Protected owner portal
           </span>
           <span className="font-mono text-[11px]">TapSync · synchAD</span>
         </div>
       </div>
 
-      {/* Right Luxury Visual Stage (Desktop) */}
+      {/* Right Donezo Bento Showcase */}
       <div
-        className="relative hidden overflow-hidden border-l lg:col-span-6 lg:flex lg:flex-col lg:items-center lg:justify-center lg:p-12"
-        style={{
-          backgroundColor: isDark ? "#101319" : "#ede5d6",
-          borderColor: isDark ? "#232833" : "#dfd5c5",
-        }}
+        className="hidden border-l lg:col-span-6 lg:flex lg:flex-col lg:items-center lg:justify-center lg:p-12"
+        style={{ backgroundColor: ui.panelBg, borderColor: ui.border }}
       >
-        <div
-          aria-hidden="true"
-          className="animate-aurora-a pointer-events-none absolute -top-20 -right-16 h-80 w-80 rounded-full"
-          style={{
-            background: isDark
-              ? "radial-gradient(circle, rgba(110,196,167,0.18) 0%, transparent 70%)"
-              : "radial-gradient(circle, rgba(44,94,79,0.16) 0%, transparent 70%)",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="animate-aurora-b pointer-events-none absolute -bottom-24 -left-16 h-96 w-96 rounded-full"
-          style={{
-            background: isDark
-              ? "radial-gradient(circle, rgba(226,184,107,0.16) 0%, transparent 70%)"
-              : "radial-gradient(circle, rgba(184,132,47,0.18) 0%, transparent 70%)",
-          }}
-        />
-
-        <div className="relative z-10 w-full max-w-[400px] space-y-4">
-          {/* Card 1: Stand Control Preview */}
-          <div
-            className="animate-float-calm rounded-[28px] border p-6 shadow-2xl"
-            style={{
-              backgroundColor: isDark ? "#161a22" : "#fffdfa",
-              borderColor: isDark ? "#2b3240" : "#e0d6c5",
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <span
-                className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]"
-                style={{
-                  backgroundColor: isDark ? "rgba(110,196,167,0.14)" : "#e6f0ec",
-                  color: isDark ? "#6ec4a7" : "#2c5e4f",
-                }}
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-current" /> Live NFC + QR Stand
-              </span>
-              <span className="font-mono text-xs opacity-60">LOCKED CHIP</span>
+        <div className="w-full max-w-[430px] space-y-4">
+          <div className="grid grid-cols-2 gap-3.5">
+            <div className="bento-hero rounded-[24px] p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-white/85">Active Stands</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#111827]">
+                  <ArrowUpRight className="h-4 w-4" />
+                </span>
+              </div>
+              <div className="mt-4 text-3xl font-bold text-white">Live 24/7</div>
+              <div className="mt-2 text-[11px] text-white/80">Instant redirect control</div>
             </div>
 
-            <div className="mt-5 flex items-center gap-4">
-              <div
-                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border"
-                style={{
-                  backgroundColor: isDark ? "#0e1116" : "#faf6ee",
-                  borderColor: isDark ? "#262c37" : "#e2d8c7",
-                }}
-              >
-                <QrCode className="h-9 w-9" strokeWidth={1.6} />
+            <div
+              className="rounded-[24px] border p-5"
+              style={{ backgroundColor: ui.card, borderColor: ui.border }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold">Google Rating</span>
+                <span
+                  className="flex h-8 w-8 items-center justify-center rounded-full border"
+                  style={{ borderColor: ui.border }}
+                >
+                  <Star className="h-4 w-4 text-amber-500" fill="currentColor" />
+                </span>
               </div>
-              <div>
-                <div className="font-serif text-lg font-medium">Full Owner Control</div>
-                <p className="mt-0.5 text-xs leading-relaxed opacity-75">
-                  Switch between Google Reviews, Instagram, WhatsApp, or Website in one click.
-                </p>
+              <div className="mt-4 text-3xl font-bold">5.0 ★</div>
+              <div className="mt-2 text-[11px]" style={{ color: ui.muted }}>
+                Smart 1–3★ private filter
               </div>
             </div>
           </div>
 
-          {/* Card 2: Smart Review Preview */}
           <div
-            className="rounded-[26px] border p-5 shadow-xl"
-            style={{
-              backgroundColor: isDark ? "#161a22" : "#fffdfa",
-              borderColor: isDark ? "#2b3240" : "#e0d6c5",
-            }}
+            className="rounded-[24px] border p-6 space-y-3"
+            style={{ backgroundColor: ui.card, borderColor: ui.border }}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold">Dedicated Google Review Studio</span>
-              <div className="flex items-center gap-0.5 text-[#d89e38]">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Star key={n} className="h-3.5 w-3.5" fill="currentColor" />
-                ))}
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e8f5ee] text-[#146c43]">
+                <QrCode className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-bold">Complete Self-Service Control</div>
+                <div className="text-xs" style={{ color: ui.muted }}>
+                  No reprints needed — changes apply in milliseconds
+                </div>
               </div>
             </div>
-            <p className="mt-2 text-xs leading-relaxed opacity-75">
-              1–3★ ratings stay private in your inbox so you can resolve issues directly, while 4–5★ customers get unique ready-to-post Google drafts.
-            </p>
+            <div className="space-y-2 pt-1 text-xs" style={{ color: ui.muted }}>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#146c43]" />
+                Switch between Google Review Studio &amp; Direct Links
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#146c43]" />
+                Dedicated Google Review settings &amp; live draft tester
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#146c43]" />
+                Private customer alert inbox with 1-click WhatsApp reply
+              </div>
+            </div>
           </div>
         </div>
       </div>

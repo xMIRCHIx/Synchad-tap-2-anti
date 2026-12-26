@@ -161,7 +161,7 @@ export function AppShell({
       {/* Brand header */}
       <div
         className={cn(
-          "flex h-15 items-center border-b border-border px-4",
+          "flex h-16 items-center px-5",
           collapsed && !isMobile ? "justify-center px-2" : "justify-between"
         )}
       >
@@ -170,17 +170,16 @@ export function AppShell({
           onClick={() => handleNavClick("/")}
           className="group flex items-center gap-2.5 overflow-hidden"
         >
-          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-foreground text-background shadow-sm transition-transform duration-200 group-hover:scale-105">
-            <Nfc className="h-4.5 w-4.5" strokeWidth={2} />
-            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-surface bg-emerald-500" />
+          <div className="bento-hero relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl text-white transition-transform duration-200 group-hover:scale-105">
+            <Nfc className="h-4.5 w-4.5" strokeWidth={2.2} />
           </div>
           {(!collapsed || isMobile) && (
             <div className="truncate">
-              <div className="font-serif text-[16px] font-semibold leading-tight tracking-tight text-foreground">
+              <div className="text-[17px] font-bold leading-tight tracking-tight text-foreground">
                 {settings.brand_name || "TapSync"}
               </div>
-              <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-                NFC · QR Studio
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                Smart Stand CRM
               </div>
             </div>
           )}
@@ -196,8 +195,13 @@ export function AppShell({
         )}
       </div>
 
-      {/* Nav links with shared-layout active pill */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-4">
+      {/* Nav links with Donezo left green accent bar */}
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
+        {(!collapsed || isMobile) && (
+          <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted/75">
+            Menu
+          </div>
+        )}
         {NAV_ITEMS.map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;
@@ -209,28 +213,30 @@ export function AppShell({
             onClick={() => handleNavClick(item.href)}
             title={collapsed && !isMobile ? item.label : undefined}
             className={cn(
-              "group relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors duration-100 active:scale-[0.98]",
+              "group relative flex min-h-[42px] items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-colors duration-100 active:scale-[0.98]",
               collapsed && !isMobile && "justify-center px-0",
-              active ? "bg-accent-soft text-accent border border-accent/15" : "text-muted hover:bg-surface-muted/80 hover:text-foreground border border-transparent"
+              active
+                ? "font-semibold text-foreground bg-accent-soft/80"
+                : "font-medium text-muted hover:bg-surface-muted hover:text-foreground"
             )}
           >
+              {active && (!collapsed || isMobile) && (
+                <span className="absolute top-2 bottom-2 -left-3 w-1.5 rounded-r-full bg-accent" />
+              )}
               <Icon
                 className={cn(
                   "h-4.5 w-4.5 shrink-0",
                   active ? "text-accent" : "text-muted group-hover:text-foreground"
                 )}
-                strokeWidth={active ? 2.15 : 1.75}
+                strokeWidth={active ? 2.25 : 1.8}
               />
               {(!collapsed || isMobile) && (
                 <span className="truncate">{item.label}</span>
               )}
-              {item.badge && (!collapsed || isMobile) && !active && (
-                <span className="ml-auto rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-accent">
+              {item.badge && (!collapsed || isMobile) && (
+                <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-white">
                   {item.badge}
                 </span>
-              )}
-              {active && (!collapsed || isMobile) && (
-                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
               )}
             </Link>
           );
@@ -397,18 +403,18 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Command Palette trigger */}
+            {/* Command Palette trigger — Donezo pill search bar */}
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="hidden h-8.5 w-[210px] cursor-pointer items-center justify-between rounded-lg border border-border bg-surface-muted/60 px-3 text-xs text-muted transition-all hover:border-border-strong hover:text-foreground sm:flex"
+              className="hidden h-10 w-[250px] cursor-pointer items-center justify-between rounded-full border border-border bg-surface-muted/75 px-4 text-xs text-muted transition-all hover:border-border-strong hover:text-foreground sm:flex"
             >
               <span className="flex items-center gap-2">
                 <Search className="h-3.5 w-3.5" />
-                Jump or run...
+                Search stand, client...
               </span>
-              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted">
-                ⌘K
+              <kbd className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[10px] text-muted">
+                ⌘F
               </kbd>
             </button>
 
@@ -434,10 +440,10 @@ export function AppShell({
 
             <Link
               href="/products?new=1"
-              className="hidden h-8.5 items-center gap-1.5 rounded-lg bg-foreground px-3 text-xs font-medium text-background transition-all hover:opacity-90 active:scale-95 md:inline-flex"
+              className="bento-hero hidden h-9.5 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white transition-all hover:opacity-95 active:scale-95 md:inline-flex"
             >
               <Plus className="h-3.5 w-3.5" />
-              New
+              Add Product
             </Link>
 
             {canInstall && (

@@ -17,22 +17,22 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent text-accent-ink hover:bg-accent-hover shadow-[0_1px_2px_rgba(42,37,32,0.14),inset_0_1px_0_rgba(255,252,245,0.16)] border border-transparent",
+    "bento-hero text-white hover:opacity-95 border border-transparent",
   secondary:
-    "bg-foreground text-background hover:opacity-92 border border-transparent shadow-sm",
+    "bg-foreground text-background hover:opacity-92 border border-transparent shadow-xs",
   outline:
     "bg-surface text-foreground hover:bg-surface-muted border border-border hover:border-border-strong",
   ghost:
     "bg-transparent text-muted hover:text-foreground hover:bg-surface-muted border border-transparent",
   danger:
-    "bg-[#b84a3c] text-[#fffdf8] hover:bg-[#9f3f33] border border-transparent shadow-sm",
+    "bg-rose-600 text-white hover:bg-rose-700 border border-transparent shadow-xs",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5 rounded-lg",
-  md: "h-9 px-3.5 text-sm gap-2 rounded-lg",
-  lg: "h-10.5 px-5 text-sm gap-2 rounded-xl",
-  icon: "h-9 w-9 rounded-lg justify-center",
+  sm: "h-8.5 px-3.5 text-xs gap-1.5 rounded-full",
+  md: "h-9.5 px-4 text-sm gap-2 rounded-full",
+  lg: "h-11 px-5.5 text-sm gap-2 rounded-full",
+  icon: "h-9 w-9 rounded-full justify-center",
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -140,7 +140,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-surface card-elevated",
+        "rounded-[24px] border border-border bg-surface card-elevated",
         interactive && "card-interactive",
         className
       )}

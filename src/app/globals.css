@@ -4,7 +4,7 @@
 
 @theme inline {
   --font-sans: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fraunces), "Fraunces", Georgia, serif;
+  --font-serif: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-background: var(--background);
@@ -25,124 +25,139 @@
 }
 
 /* ============================================================
- * SILK CHAMPAGNE & BOTANICAL EMERALD — Boutique Luxury Light
+ * DONEZO MODERN BENTO SAAS — Clean White Cards & Forest Emerald
  * ============================================================ */
 :root {
-  --background: #f6f2ea;
-  --foreground: #1b1815;
-  --surface: #fffdfa;
-  --surface-muted: #efe9dd;
-  --border: #e3dbcd;
-  --border-strong: #cbbfa9;
-  --muted: #685f54;
-  --accent: #2c5e4f;
-  --accent-hover: #21493d;
-  --accent-soft: #e6f0ec;
-  --accent-ink: #fdfbf7;
-  --nfc: #35587a;
-  --nfc-soft: #e8eef5;
-  --qr: #2c5e4f;
-  --qr-soft: #e6f0ec;
-  --shadow-card: 0 1px 2px rgba(27, 24, 21, 0.05), 0 8px 24px -16px rgba(27, 24, 21, 0.08);
-  --shadow-card-hover: 0 16px 36px -16px rgba(27, 24, 21, 0.18), 0 3px 10px -3px rgba(27, 24, 21, 0.07);
-  --ambient-1: rgba(44, 94, 79, 0.09);
-  --ambient-2: rgba(190, 142, 68, 0.10);
+  --background: #f5f7f6;
+  --foreground: #111827;
+  --surface: #ffffff;
+  --surface-muted: #f1f4f3;
+  --border: #e7ecea;
+  --border-strong: #d0dbd6;
+  --muted: #667085;
+  --accent: #146c43;
+  --accent-hover: #0f5635;
+  --accent-soft: #e8f5ee;
+  --accent-ink: #ffffff;
+  --nfc: #2563eb;
+  --nfc-soft: #eff6ff;
+  --qr: #146c43;
+  --qr-soft: #e8f5ee;
+  --hero-from: #0d4a2e;
+  --hero-to: #1d7e51;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px -8px rgba(16, 24, 40, 0.05);
+  --shadow-card-hover: 0 14px 32px -12px rgba(16, 24, 40, 0.12), 0 2px 6px -2px rgba(16, 24, 40, 0.05);
 }
 
 /* ============================================================
- * OBSIDIAN VELVET & CHAMPAGNE JADE — Crisp Executive Dark
+ * DONEZO SLEEK DARK — Neutral Slate Surface & Crisp Forest Mint
  * ============================================================ */
 .dark {
-  --background: #0d0f12;
-  --foreground: #f5f1ea;
-  --surface: #14171c;
-  --surface-muted: #1b1f26;
-  --border: #252a33;
-  --border-strong: #363d4a;
-  --muted: #9a948b;
-  --accent: #6ec4a7;
-  --accent-hover: #86d3b9;
-  --accent-soft: rgba(110, 196, 167, 0.14);
-  --accent-ink: #081813;
-  --nfc: #7cb0e3;
-  --nfc-soft: rgba(124, 176, 227, 0.14);
-  --qr: #6ec4a7;
-  --qr-soft: rgba(110, 196, 167, 0.14);
-  --shadow-card: inset 0 1px 0 0 rgba(255, 250, 240, 0.05), 0 4px 18px -6px rgba(0, 0, 0, 0.55);
-  --shadow-card-hover: inset 0 1px 0 0 rgba(255, 250, 240, 0.09), 0 18px 38px -14px rgba(0, 0, 0, 0.72);
-  --ambient-1: rgba(110, 196, 167, 0.08);
-  --ambient-2: rgba(212, 168, 94, 0.07);
+  --background: #0b0f0e;
+  --foreground: #f3f6f5;
+  --surface: #121716;
+  --surface-muted: #19201e;
+  --border: #232c29;
+  --border-strong: #32403b;
+  --muted: #919e99;
+  --accent: #22a06b;
+  --accent-hover: #2bb67c;
+  --accent-soft: rgba(34, 160, 107, 0.15);
+  --accent-ink: #ffffff;
+  --nfc: #60a5fa;
+  --nfc-soft: rgba(96, 165, 250, 0.15);
+  --qr: #2ebd7f;
+  --qr-soft: rgba(46, 189, 127, 0.15);
+  --hero-from: #0f4c30;
+  --hero-to: #1c7c50;
+  --shadow-card: 0 2px 10px -2px rgba(0, 0, 0, 0.45);
+  --shadow-card-hover: 0 16px 36px -12px rgba(0, 0, 0, 0.68);
 }
 
-/* Editorial accent palettes — instant 0ms light/dark switching */
-/* "blue" = Royal Slate */
+/* Accent themes — instant 0ms light/dark switching */
 :root[data-accent="blue"] {
-  --accent: #2e5378;
-  --accent-hover: #23415f;
-  --accent-soft: #e8eff6;
-  --accent-ink: #fdfbf7;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eff6ff;
+  --accent-ink: #ffffff;
+  --hero-from: #15388a;
+  --hero-to: #2563eb;
 }
 .dark[data-accent="blue"] {
-  --accent: #82b3e3;
-  --accent-hover: #9bc4ec;
-  --accent-soft: rgba(130, 179, 227, 0.15);
-  --accent-ink: #0b1622;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-ink: #ffffff;
+  --hero-from: #15388a;
+  --hero-to: #2563eb;
 }
 
-/* "emerald" = Deep Forest */
 :root[data-accent="emerald"] {
-  --accent: #3d6338;
-  --accent-hover: #2f4e2b;
-  --accent-soft: #eaf1e8;
-  --accent-ink: #fdfbf7;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #ecfdf5;
+  --accent-ink: #ffffff;
+  --hero-from: #0c524d;
+  --hero-to: #0d9488;
 }
 .dark[data-accent="emerald"] {
-  --accent: #95c98c;
-  --accent-hover: #acd7a5;
-  --accent-soft: rgba(149, 201, 140, 0.15);
-  --accent-ink: #0e1a0c;
+  --accent: #14b8a6;
+  --accent-hover: #2dd4bf;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --accent-ink: #042f2e;
+  --hero-from: #0c524d;
+  --hero-to: #0d9488;
 }
 
-/* "amber" = Champagne Gold */
 :root[data-accent="amber"] {
-  --accent: #9e6e24;
-  --accent-hover: #835a1b;
-  --accent-soft: #f8efe0;
-  --accent-ink: #fffdfa;
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --accent-soft: #fef3c7;
+  --accent-ink: #ffffff;
+  --hero-from: #78350f;
+  --hero-to: #d97706;
 }
 .dark[data-accent="amber"] {
-  --accent: #e2b86b;
-  --accent-hover: #ecc987;
-  --accent-soft: rgba(226, 184, 107, 0.15);
-  --accent-ink: #1e1506;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-ink: #1f1300;
+  --hero-from: #78350f;
+  --hero-to: #d97706;
 }
 
-/* "rose" = Terracotta Rouge */
 :root[data-accent="rose"] {
-  --accent: #a64d3d;
-  --accent-hover: #8b3e30;
-  --accent-soft: #f8eae7;
-  --accent-ink: #fffdfa;
+  --accent: #be123c;
+  --accent-hover: #9f1239;
+  --accent-soft: #ffe4e6;
+  --accent-ink: #ffffff;
+  --hero-from: #881337;
+  --hero-to: #e11d48;
 }
 .dark[data-accent="rose"] {
-  --accent: #e39181;
-  --accent-hover: #eca89a;
-  --accent-soft: rgba(227, 145, 129, 0.15);
-  --accent-ink: #240f0b;
+  --accent: #f43f5e;
+  --accent-hover: #fb7185;
+  --accent-soft: rgba(244, 63, 94, 0.16);
+  --accent-ink: #ffffff;
+  --hero-from: #881337;
+  --hero-to: #e11d48;
 }
 
-/* "slate" = Monochrome Ink */
 :root[data-accent="slate"] {
-  --accent: #1e1b18;
-  --accent-hover: #332e29;
-  --accent-soft: #eae4d9;
-  --accent-ink: #faf6ef;
+  --accent: #111827;
+  --accent-hover: #1f2937;
+  --accent-soft: #f3f4f6;
+  --accent-ink: #ffffff;
+  --hero-from: #0f172a;
+  --hero-to: #334155;
 }
 .dark[data-accent="slate"] {
-  --accent: #ece4d7;
-  --accent-hover: #f7f2e9;
-  --accent-soft: rgba(236, 228, 215, 0.14);
-  --accent-ink: #141210;
+  --accent: #f3f4f6;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(243, 244, 246, 0.14);
+  --accent-ink: #111827;
+  --hero-from: #1e293b;
+  --hero-to: #475569;
 }
 
 * {
@@ -160,7 +175,6 @@ body {
   overscroll-behavior-y: contain;
 }
 
-/* Native-like touch response for buttons & links on mobile */
 button,
 a,
 [role="button"] {
@@ -175,21 +189,27 @@ a,
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Ambient architectural light wash + crisp editorial grid dots */
+/* Clean flat canvas — zero noisy grids or AI blobs */
 .bg-canvas-dots {
-  background-image:
-    radial-gradient(ellipse 68% 46% at 15% -5%, var(--ambient-1), transparent 60%),
-    radial-gradient(ellipse 56% 42% at 92% 8%, var(--ambient-2), transparent 58%);
+  background-color: var(--background);
 }
 
-@media (min-width: 1024px) {
-  .bg-canvas-dots {
-    background-image:
-      radial-gradient(ellipse 68% 46% at 15% -5%, var(--ambient-1), transparent 60%),
-      radial-gradient(ellipse 56% 42% at 92% 8%, var(--ambient-2), transparent 58%),
-      radial-gradient(color-mix(in srgb, var(--border-strong) 45%, transparent) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 26px 26px;
-  }
+/* Donezo Hero Forest Gradient Card */
+.bento-hero {
+  background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-to) 100%);
+  color: #ffffff;
+  box-shadow: 0 14px 30px -12px rgba(20, 108, 67, 0.38);
+}
+
+/* Donezo Diagonal Hatch Pattern for Secondary Bars / Rings */
+.bento-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--accent) 20%, transparent),
+    color-mix(in srgb, var(--accent) 20%, transparent) 4px,
+    transparent 4px,
+    transparent 9px
+  );
 }
 
 .tabular-nums {
@@ -201,9 +221,9 @@ a,
 }
 
 .card-interactive {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease;
 }
 
 .card-interactive:hover {
@@ -215,7 +235,7 @@ a,
 @keyframes login-enter {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -224,17 +244,16 @@ a,
 }
 
 .animate-login-enter {
-  animation: login-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: login-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Soft calm floating motion */
 @keyframes float-calm {
   0%,
   100% {
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-5px);
   }
 }
 
@@ -242,17 +261,13 @@ a,
   animation: float-calm 6.5s ease-in-out infinite;
 }
 
-/* Ambient aurora / silk orb drift (GPU transform-only, zero layout cost) */
 @keyframes aurora-drift-a {
   0%,
   100% {
     transform: translate3d(0px, 0px, 0) scale(1);
   }
-  33% {
-    transform: translate3d(18px, -14px, 0) scale(1.06);
-  }
-  66% {
-    transform: translate3d(-14px, 12px, 0) scale(0.96);
+  50% {
+    transform: translate3d(16px, -12px, 0) scale(1.05);
   }
 }
 
@@ -261,11 +276,8 @@ a,
   100% {
     transform: translate3d(0px, 0px, 0) scale(1);
   }
-  40% {
-    transform: translate3d(-20px, 16px, 0) scale(1.08);
-  }
-  75% {
-    transform: translate3d(14px, -10px, 0) scale(0.95);
+  50% {
+    transform: translate3d(-16px, 14px, 0) scale(1.06);
   }
 }
 
@@ -281,12 +293,12 @@ a,
 @keyframes twinkle-soft {
   0%,
   100% {
-    opacity: 0.22;
-    transform: scale(0.9);
+    opacity: 0.25;
+    transform: scale(0.92);
   }
   50% {
-    opacity: 0.78;
-    transform: scale(1.12);
+    opacity: 0.75;
+    transform: scale(1.08);
   }
 }
 
@@ -301,12 +313,12 @@ a,
 }
 
 .animate-orbit-slow {
-  animation: orbit-spin 34s linear infinite;
+  animation: orbit-spin 36s linear infinite;
   will-change: transform;
 }
 
 .animate-orbit-reverse {
-  animation: orbit-spin 44s linear infinite reverse;
+  animation: orbit-spin 46s linear infinite reverse;
   will-change: transform;
 }
 
@@ -314,7 +326,6 @@ a,
   animation: twinkle-soft 4.6s ease-in-out infinite;
 }
 
-/* Polite breathing live indicator */
 @keyframes live-breath {
   0%,
   100% {
@@ -322,7 +333,7 @@ a,
     opacity: 0.75;
   }
   50% {
-    transform: scale(2.1);
+    transform: scale(2);
     opacity: 0;
   }
 }
@@ -347,11 +358,11 @@ a,
 @keyframes radar-ping {
   0% {
     transform: scale(0.8);
-    opacity: 0.55;
+    opacity: 0.5;
   }
   80%,
   100% {
-    transform: scale(1.65);
+    transform: scale(1.6);
     opacity: 0;
   }
 }
@@ -373,7 +384,6 @@ a,
   animation: shimmer-slide 2.8s ease-in-out infinite;
 }
 
-/* Subtle warm scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -390,18 +400,4 @@ a,
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-float-calm,
-  .animate-live-breath,
-  .animate-radar,
-  .animate-shimmer,
-  .animate-aurora-a,
-  .animate-aurora-b,
-  .animate-orbit-slow,
-  .animate-orbit-reverse,
-  .animate-twinkle {
-    animation: none;
-  }
 }

@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -21,17 +19,24 @@ import type { AnalyticsSeriesPoint } from "@/types/database";
 const TOOLTIP_STYLE = {
   backgroundColor: "var(--surface)",
   borderColor: "var(--border-strong)",
-  borderRadius: "12px",
+  borderRadius: "14px",
   fontSize: "12px",
+  fontWeight: 600,
   color: "var(--foreground)",
-  boxShadow: "0 12px 32px rgba(0,0,0,0.16)",
+  boxShadow: "0 12px 28px rgba(16, 24, 40, 0.12)",
 };
 
+/**
+ * Donezo-style Rounded Pill Column Chart with Diagonal-Hatch inactive bars & Solid Emerald active bars!
+ */
 export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
-  const formatted = React.useMemo(
-    () =>
-      data.map((d) => ({
+  const formatted = React.useMemo(() => {
+    const slice = data.slice(-14);
+    return slice.map((d) => {
+      const total = Number(d.qr_scans || 0) + Number(d.nfc_taps || 0);
+      return {
         ...d,
+        total,
         label: (() => {
           try {
             return format(parseISO(d.day), "d MMM");
@@ -39,22 +44,41 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             return d.day;
           }
         })(),
-      })),
-    [data]
+      };
+    });
+  }, [data]);
+
+  const maxVal = React.useMemo(
+    () => Math.max(1, ...formatted.map((d) => d.total)),
+    [formatted]
   );
 
   return (
-    <div className="h-[260px] w-full">
+    <div className="h-[250px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={formatted} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
+        <BarChart data={formatted} margin={{ top: 10, right: 8, left: -20, bottom: 0 }} barGap={6}>
           <defs>
-            <linearGradient id="qrGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#4a6b5d" stopOpacity={0.28} />
-              <stop offset="95%" stopColor="#4a6b5d" stopOpacity={0.0} />
-            </linearGradient>
-            <linearGradient id="nfcGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#4b6584" stopOpacity={0.24} />
-              <stop offset="95%" stopColor="#4b6584" stopOpacity={0.0} />
+            <pattern
+              id="donezoHatch"
+              width="8"
+              height="8"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <rect width="8" height="8" fill="var(--accent-soft)" />
+              <line
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="8"
+                stroke="var(--accent)"
+                strokeWidth="2.5"
+                strokeOpacity="0.32"
+              />
+            </pattern>
+            <linearGradient id="donezoGreenPill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#1f8a58" />
+              <stop offset="100%" stopColor="#125e3a" />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
@@ -62,8 +86,8 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             dataKey="label"
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 11, fill: "var(--muted)" }}
-            minTickGap={22}
+            tick={{ fontSize: 11, fontWeight: 500, fill: "var(--muted)" }}
+            minTickGap={14}
           />
           <YAxis
             allowDecimals={false}
@@ -71,33 +95,58 @@ export function InteractionsChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             tickLine={false}
             tick={{ fontSize: 11, fill: "var(--muted)" }}
           />
-          <Tooltip contentStyle={TOOLTIP_STYLE} />
-          <Area
-            type="monotone"
+          <Tooltip
+            contentStyle={TOOLTIP_STYLE}
+            cursor={{ fill: "var(--surface-muted)", radius: 12, opacity: 0.5 }}
+          />
+          <Bar
             dataKey="qr_scans"
             name="QR Scans"
-            stroke="#4a6b5d"
-            strokeWidth={2.2}
-            fill="url(#qrGrad)"
+            radius={[999, 999, 999, 999]}
+            barSize={18}
             isAnimationActive={false}
-            activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--surface)" }}
-          />
-          <Area
-            type="monotone"
+          >
+            {formatted.map((entry, index) => {
+              const isPeak = entry.total > 0 && entry.total >= maxVal * 0.65;
+              const hasActivity = entry.qr_scans > 0;
+              return (
+                <Cell
+                  key={index}
+                  fill={
+                    isPeak
+                      ? "url(#donezoGreenPill)"
+                      : hasActivity
+                        ? "#52b788"
+                        : "url(#donezoHatch)"
+                  }
+                />
+              );
+            })}
+          </Bar>
+          <Bar
             dataKey="nfc_taps"
             name="NFC Taps"
-            stroke="#4b6584"
-            strokeWidth={2.2}
-            fill="url(#nfcGrad)"
+            radius={[999, 999, 999, 999]}
+            barSize={18}
+            fill="url(#donezoHatch)"
             isAnimationActive={false}
-            activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--surface)" }}
-          />
-        </AreaChart>
+          >
+            {formatted.map((entry, index) => (
+              <Cell
+                key={index}
+                fill={entry.nfc_taps > 0 ? "#0f4c30" : "url(#donezoHatch)"}
+              />
+            ))}
+          </Bar>
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
+/**
+ * Donezo Semi-Circle Gauge Donut ("Project Progress 41%" style)
+ */
 export function ChannelSplitChart({
   qrScans,
   nfcTaps,
@@ -106,26 +155,33 @@ export function ChannelSplitChart({
   nfcTaps: number;
 }) {
   const total = qrScans + nfcTaps;
+  const qrPct = total > 0 ? Math.round((qrScans / total) * 100) : 0;
+  const nfcPct = total > 0 ? 100 - qrPct : 0;
+
   const data =
     total > 0
       ? [
-          { name: "QR Scans", value: qrScans, color: "#4a6b5d" },
-          { name: "NFC Taps", value: nfcTaps, color: "#4b6584" },
+          { name: "QR Scans", value: qrScans, color: "#146c43" },
+          { name: "NFC Taps", value: nfcTaps, color: "#52b788" },
         ]
-      : [{ name: "No data", value: 1, color: "var(--border)" }];
+      : [{ name: "Waiting", value: 1, color: "var(--border)" }];
 
   return (
-    <div className="flex items-center gap-5">
-      <div className="relative h-[146px] w-[146px] shrink-0">
+    <div className="flex flex-col items-center">
+      <div className="relative h-[145px] w-[230px]">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={data}
               dataKey="value"
-              innerRadius={47}
-              outerRadius={66}
-              paddingAngle={total > 0 ? 4 : 0}
-              cornerRadius={total > 0 ? 6 : 0}
+              startAngle={180}
+              endAngle={0}
+              cx="50%"
+              cy="86%"
+              innerRadius={64}
+              outerRadius={92}
+              paddingAngle={total > 0 ? 3 : 0}
+              cornerRadius={total > 0 ? 10 : 0}
               stroke="none"
               isAnimationActive={false}
             >
@@ -135,52 +191,37 @@ export function ChannelSplitChart({
             </Pie>
           </PieChart>
         </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-lg font-semibold tabular-nums text-foreground">
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center">
+          <span className="text-[28px] font-bold leading-none tracking-tight tabular-nums text-foreground">
             {total.toLocaleString("en-IN")}
           </span>
-          <span className="text-[10px] font-medium uppercase tracking-wider text-muted">
-            Total
+          <span className="mt-1 text-[11px] font-medium text-muted">
+            Total Scans &amp; Taps
           </span>
         </div>
       </div>
-      <div className="space-y-3 text-xs">
-        <div>
-          <div className="flex items-center gap-2 text-muted">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#0d9488]" />
-            QR Scans
-          </div>
-          <div className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
-            {qrScans.toLocaleString("en-IN")}
-            <span className="ml-1.5 text-xs font-normal text-muted">
-              {total > 0 ? `${Math.round((qrScans / total) * 100)}%` : "0%"}
-            </span>
-          </div>
-        </div>
-        <div>
-          <div className="flex items-center gap-2 text-muted">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#2563eb]" />
-            NFC Taps
-          </div>
-          <div className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
-            {nfcTaps.toLocaleString("en-IN")}
-            <span className="ml-1.5 text-xs font-normal text-muted">
-              {total > 0 ? `${Math.round((nfcTaps / total) * 100)}%` : "0%"}
-            </span>
-          </div>
-        </div>
+
+      <div className="mt-2 flex items-center justify-center gap-5 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium text-muted">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#146c43]" />
+          QR ({qrPct}%)
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-muted">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#52b788]" />
+          NFC ({nfcPct}%)
+        </span>
       </div>
     </div>
   );
 }
 
 const CATEGORY_COLORS = [
-  "#0d9488",
+  "#146c43",
+  "#2d9364",
+  "#52b788",
   "#2563eb",
-  "#f59e0b",
-  "#ec4899",
-  "#10b981",
-  "#0ea5e9",
+  "#d97706",
+  "#0f766e",
   "#64748b",
 ];
 
@@ -191,7 +232,7 @@ export function ProductTypeBarChart({
 }) {
   if (data.length === 0) {
     return (
-      <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted">
+      <div className="flex h-[200px] items-center justify-center rounded-2xl border border-dashed border-border text-xs text-muted">
         Add products to see category distribution.
       </div>
     );
@@ -219,10 +260,10 @@ export function ProductTypeBarChart({
             width={78}
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 11, fill: "var(--foreground)" }}
+            tick={{ fontSize: 11, fontWeight: 600, fill: "var(--foreground)" }}
           />
           <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "var(--surface-muted)", opacity: 0.5 }} />
-          <Bar dataKey="count" name="Units" radius={[0, 8, 8, 0]} barSize={18} isAnimationActive={false}>
+          <Bar dataKey="count" name="Units" radius={[999, 999, 999, 999]} barSize={16} isAnimationActive={false}>
             {data.map((_, idx) => (
               <Cell key={idx} fill={CATEGORY_COLORS[idx % CATEGORY_COLORS.length]} />
             ))}
@@ -267,8 +308,8 @@ export function ChannelBarChart({ data }: { data: AnalyticsSeriesPoint[] }) {
             tick={{ fontSize: 11, fill: "var(--muted)" }}
           />
           <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "var(--surface-muted)", opacity: 0.45 }} />
-          <Bar dataKey="qr_scans" name="QR Scans" fill="#0d9488" radius={[5, 5, 0, 0]} isAnimationActive={false} />
-          <Bar dataKey="nfc_taps" name="NFC Taps" fill="#2563eb" radius={[5, 5, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="qr_scans" name="QR Scans" fill="#146c43" radius={[999, 999, 999, 999]} barSize={14} isAnimationActive={false} />
+          <Bar dataKey="nfc_taps" name="NFC Taps" fill="#52b788" radius={[999, 999, 999, 999]} barSize={14} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

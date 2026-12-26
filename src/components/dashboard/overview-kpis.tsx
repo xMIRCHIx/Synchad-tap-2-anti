@@ -3,49 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  TrendingUp,
-  Wallet,
-  QrCode,
-  Nfc,
+  ArrowUpRight,
   CheckCircle2,
+  Nfc,
   Package,
   Printer,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { AnimatedNumber, Card } from "@/components/ui/primitives";
-
-function MiniSparkline({
-  values,
-  color,
-}: {
-  values: number[];
-  color: string;
-}) {
-  const safe = values.length > 1 ? values : [0, 0, 0, 0];
-  const max = Math.max(1, ...safe);
-  const w = 88;
-  const h = 28;
-  const pts = safe
-    .map((v, i) => {
-      const x = (i / Math.max(1, safe.length - 1)) * w;
-      const y = h - (v / max) * (h - 4) - 2;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible opacity-85">
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={pts}
-      />
-    </svg>
-  );
-}
 
 export function OverviewKpiGrid({
   currencySymbol,
@@ -57,8 +23,6 @@ export function OverviewKpiGrid({
   totalNfcTaps,
   activeProducts,
   totalProducts,
-  qrSpark,
-  nfcSpark,
 }: {
   currencySymbol: string;
   totalRevenue: number;
@@ -69,8 +33,8 @@ export function OverviewKpiGrid({
   totalNfcTaps: number;
   activeProducts: number;
   totalProducts: number;
-  qrSpark: number[];
-  nfcSpark: number[];
+  qrSpark?: number[];
+  nfcSpark?: number[];
 }) {
   const marginPct = totalRevenue > 0 ? Math.round((totalProfit / totalRevenue) * 100) : 0;
 
@@ -79,72 +43,98 @@ export function OverviewKpiGrid({
       label: "Total Revenue",
       value: totalRevenue,
       prefix: currencySymbol,
-      sub: `Profit ${currencySymbol}${totalProfit.toLocaleString("en-IN")} (${marginPct}%)`,
-      icon: TrendingUp,
-      color: "#4a6b5d",
-      accent: "text-[#4a6b5d] dark:text-[#8cb09f] bg-[#e9f0ea] dark:bg-[#8cb09f]/15 border-[#4a6b5d]/15",
+      badge: `${marginPct}%`,
+      sub: `Profit ${currencySymbol}${totalProfit.toLocaleString("en-IN")}`,
       href: "/products",
-      spark: [Math.max(0, totalRevenue * 0.3), totalRevenue * 0.48, totalRevenue * 0.65, totalRevenue * 0.8, totalRevenue],
+      hero: true,
+    },
+    {
+      label: "QR Code Scans",
+      value: totalQrScans,
+      prefix: "",
+      badge: `${activeProducts}/${totalProducts}`,
+      sub: "Active physical stands",
+      href: "/analytics",
+      hero: false,
+    },
+    {
+      label: "NFC Chip Taps",
+      value: totalNfcTaps,
+      prefix: "",
+      badge: "Live",
+      sub: `${(totalQrScans + totalNfcTaps).toLocaleString("en-IN")} combined interactions`,
+      href: "/analytics",
+      hero: false,
     },
     {
       label: "Pending Dues",
       value: pendingDues,
       prefix: currencySymbol,
+      badge: null,
       sub: `${currencySymbol}${totalCollected.toLocaleString("en-IN")} collected`,
-      icon: Wallet,
-      color: "#a67838",
-      accent: "text-[#9c6f30] dark:text-[#d4ad70] bg-[#f6eee0] dark:bg-[#d4ad70]/15 border-[#a67838]/20",
-      href: "/products",
-      spark: [totalCollected * 0.5, totalCollected * 0.8, Math.max(0, pendingDues * 1.1), pendingDues],
-    },
-    {
-      label: "QR Scans",
-      value: totalQrScans,
-      prefix: "",
-      sub: `${activeProducts}/${totalProducts} active tags`,
-      icon: QrCode,
-      color: "#5e724a",
-      accent: "text-[#5e724a] dark:text-[#a7bb8f] bg-[#eef2e8] dark:bg-[#a7bb8f]/15 border-[#5e724a]/15",
-      href: "/analytics",
-      spark: qrSpark,
-    },
-    {
-      label: "NFC Taps",
-      value: totalNfcTaps,
-      prefix: "",
-      sub: `${(totalQrScans + totalNfcTaps).toLocaleString("en-IN")} total interactions`,
-      icon: Nfc,
-      color: "#4b6584",
-      accent: "text-[#4b6584] dark:text-[#95b1cf] bg-[#ebf0f5] dark:bg-[#95b1cf]/15 border-[#4b6584]/15",
-      href: "/analytics",
-      spark: nfcSpark,
+      href: "/customers",
+      hero: false,
     },
   ];
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((kpi) => {
-        const Icon = kpi.icon;
-        return (
-          <Link key={kpi.label} href={kpi.href} className="block group">
-            <Card interactive className="relative overflow-hidden p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted">{kpi.label}</span>
-                <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-xl border ${kpi.accent}`}
-                >
-                  <Icon className="h-4 w-4" strokeWidth={2} />
+        if (kpi.hero) {
+          return (
+            <Link key={kpi.label} href={kpi.href} className="block group">
+              <div className="bento-hero card-interactive relative overflow-hidden rounded-[24px] p-5.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13.5px] font-medium text-white/90">
+                    {kpi.label}
+                  </span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#111827] shadow-xs transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                    <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
+                  </span>
                 </div>
-              </div>
 
-              <div className="mt-3 flex items-end justify-between gap-2">
-                <div className="text-2xl font-semibold tracking-tight text-foreground">
+                <div className="mt-4 text-[34px] font-bold leading-none tracking-tight text-white tabular-nums">
                   <AnimatedNumber value={kpi.value} prefix={kpi.prefix} />
                 </div>
-                <MiniSparkline values={kpi.spark} color={kpi.color} />
+
+                <div className="mt-4 flex items-center gap-2 text-xs text-white/85">
+                  {kpi.badge && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-white/25 bg-white/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-white">
+                      <TrendingUp className="h-2.5 w-2.5" />
+                      {kpi.badge}
+                    </span>
+                  )}
+                  <span className="truncate">{kpi.sub}</span>
+                </div>
+              </div>
+            </Link>
+          );
+        }
+
+        return (
+          <Link key={kpi.label} href={kpi.href} className="block group">
+            <Card interactive className="relative overflow-hidden p-5.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[13.5px] font-semibold text-foreground">
+                  {kpi.label}
+                </span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-border-strong bg-surface text-foreground transition-all duration-200 group-hover:border-accent group-hover:bg-accent group-hover:text-white">
+                  <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+                </span>
               </div>
 
-              <div className="mt-2 text-xs text-muted tabular-nums">{kpi.sub}</div>
+              <div className="mt-4 text-[34px] font-bold leading-none tracking-tight text-foreground tabular-nums">
+                <AnimatedNumber value={kpi.value} prefix={kpi.prefix} />
+              </div>
+
+              <div className="mt-4 flex items-center gap-2 text-xs text-muted">
+                {kpi.badge && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-accent">
+                    {kpi.badge}
+                  </span>
+                )}
+                <span className="truncate">{kpi.sub}</span>
+              </div>
             </Card>
           </Link>
         );
@@ -168,24 +158,29 @@ export function FulfillmentPipeline({
 }) {
   const denom = Math.max(1, total);
   const steps = [
-    { label: "Created", count: total, icon: Package, color: "bg-slate-600 dark:bg-slate-400", href: "/products" },
-    { label: "NFC Written", count: nfcWritten, icon: Nfc, color: "bg-blue-500", href: "/products" },
-    { label: "QR Printed", count: qrPrinted, icon: Printer, color: "bg-teal-500", href: "/print-studio" },
-    { label: "Assigned", count: assigned, icon: Users, color: "bg-amber-500", href: "/customers" },
-    { label: "Delivered", count: delivered, icon: CheckCircle2, color: "bg-emerald-500", href: "/products" },
+    { label: "Created", count: total, icon: Package, solid: true, href: "/products" },
+    { label: "NFC Written", count: nfcWritten, icon: Nfc, solid: false, href: "/products" },
+    { label: "QR Printed", count: qrPrinted, icon: Printer, solid: true, href: "/sheet-print" },
+    { label: "Assigned", count: assigned, icon: Users, solid: false, href: "/customers" },
+    { label: "Delivered", count: delivered, icon: CheckCircle2, solid: true, href: "/products" },
   ];
 
   return (
-    <Card className="p-5">
+    <Card className="p-5.5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Production Pipeline</h2>
+          <h2 className="text-[15px] font-bold tracking-tight text-foreground">
+            Fulfillment Progress
+          </h2>
           <p className="text-xs text-muted">
-            Live fulfillment progress across all {total} physical smart unit{total === 1 ? "" : "s"}
+            Track physical card production across all {total} smart unit{total === 1 ? "" : "s"}
           </p>
         </div>
-        <Link href="/batches" className="text-xs font-medium text-accent hover:underline">
-          Manage batches →
+        <Link
+          href="/batches"
+          className="inline-flex h-8 items-center gap-1 rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface-muted"
+        >
+          + Bulk Batch
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -196,22 +191,28 @@ export function FulfillmentPipeline({
             <Link
               key={step.label}
               href={step.href}
-              className="group rounded-xl border border-border bg-surface-muted/35 p-3 transition-colors hover:border-border-strong hover:bg-surface-muted/70"
+              className="group rounded-2xl border border-border bg-surface-muted/45 p-3.5 transition-all hover:border-border-strong hover:bg-surface-muted"
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 font-medium text-muted group-hover:text-foreground">
-                  <Icon className="h-3.5 w-3.5" />
+                <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <Icon className="h-3.5 w-3.5 text-accent" />
                   {step.label}
                 </span>
-                <span className="font-mono text-[10px] text-muted">{pct}%</span>
+                <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-muted">
+                  {pct}%
+                </span>
               </div>
-              <div className="mt-2 text-lg font-semibold tabular-nums text-foreground">
+              <div className="mt-2.5 text-2xl font-bold tabular-nums text-foreground">
                 {step.count}
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/80">
+              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-border">
                 <div
                   style={{ width: `${pct}%` }}
-                  className={`h-full rounded-full ${step.color}`}
+                  className={
+                    step.solid
+                      ? "h-full rounded-full bg-accent transition-all"
+                      : "h-full rounded-full bg-[#2ebd7f] transition-all"
+                  }
                 />
               </div>
             </Link>

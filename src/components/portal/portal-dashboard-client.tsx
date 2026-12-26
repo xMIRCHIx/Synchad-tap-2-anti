@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  ArrowUpRight,
   Check,
   CheckCircle2,
   Copy,
@@ -15,6 +16,7 @@ import {
   Link2,
   Lock,
   LogOut,
+  Menu,
   MessageSquareWarning,
   Moon,
   Nfc,
@@ -31,6 +33,8 @@ import {
   Star,
   Sun,
   Trash2,
+  TrendingUp,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -92,7 +96,7 @@ interface PortalReviewItem {
   created_at: string;
 }
 
-type PortalSection = "stands" | "google_reviews" | "inbox" | "account";
+type PortalSection = "overview" | "stands" | "google_reviews" | "inbox" | "account";
 
 export function PortalDashboardClient({
   account: initialAccount,
@@ -107,8 +111,10 @@ export function PortalDashboardClient({
   initialReviews: PortalReviewItem[];
   baseUrl: string;
 }) {
+  // Default ALWAYS crisp light mode (v2 key clears any stuck dark preference)
   const [mode, setMode] = React.useState<"light" | "dark">("light");
-  const [section, setSection] = React.useState<PortalSection>("stands");
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [section, setSection] = React.useState<PortalSection>("overview");
   const [account, setAccount] = React.useState(initialAccount);
   const [products, setProducts] = React.useState<PortalProduct[]>(initialProducts);
   const [reviews, setReviews] = React.useState<PortalReviewItem[]>(initialReviews);
@@ -121,7 +127,9 @@ export function PortalDashboardClient({
   const [previewNonce, setPreviewNonce] = React.useState<number>(1);
 
   // Inbox filters
-  const [ratingFilter, setRatingFilter] = React.useState<"all" | "low" | "high" | "unresolved">("all");
+  const [ratingFilter, setRatingFilter] = React.useState<"all" | "low" | "high" | "unresolved">(
+    "all"
+  );
   const [inboxQuery, setInboxQuery] = React.useState("");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
 
@@ -175,14 +183,12 @@ export function PortalDashboardClient({
 
   React.useEffect(() => {
     try {
-      const saved = window.localStorage.getItem("tapsync-portal-theme");
+      const saved = window.localStorage.getItem("tapsync-portal-mode-v2");
       if (saved === "dark" || saved === "light") {
         setMode(saved);
-      } else if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
-        setMode("dark");
       }
     } catch {
-      // Ignore
+      // Keep crisp light default
     }
   }, []);
 
@@ -190,7 +196,7 @@ export function PortalDashboardClient({
     setMode((prev) => {
       const next = prev === "dark" ? "light" : "dark";
       try {
-        window.localStorage.setItem("tapsync-portal-theme", next);
+        window.localStorage.setItem("tapsync-portal-mode-v2", next);
       } catch {
         // Ignore
       }
@@ -203,13 +209,17 @@ export function PortalDashboardClient({
 
   const totalScans = products.reduce((s, p) => s + Number(p.qr_scan_count || 0), 0);
   const totalTaps = products.reduce((s, p) => s + Number(p.nfc_tap_count || 0), 0);
+  const totalInteractions = totalScans + totalTaps;
+  const activeCount = products.filter((p) => p.status === "active").length;
   const lowReviews = reviews.filter((r) => r.rating <= 3);
   const unresolvedLow = lowReviews.filter((r) => r.status !== "resolved");
   const highReviews = reviews.filter((r) => r.rating >= 4);
+  const happyPct =
+    reviews.length > 0 ? Math.round((highReviews.length / reviews.length) * 100) : 100;
   const avgRating =
     reviews.length > 0
       ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
-      : "—";
+      : "5.0";
 
   const ratingCounts = [5, 4, 3, 2, 1].map((stars) => {
     const count = reviews.filter((r) => r.rating === stars).length;
@@ -447,207 +457,127 @@ export function PortalDashboardClient({
     });
   }, [studioDraft, account.displayName, previewLang, previewNonce]);
 
-  // Unified Boutique Palette (Crisp Light & Velvet Dark)
+  // Donezo Crisp SaaS Tokens
   const ui = isDark
     ? {
-        bg: "#0c0e12",
-        surface: "#14181f",
-        surfaceAlt: "#0f1218",
-        border: "#252b36",
-        borderStrong: "#363f4f",
-        text: "#f5f1ea",
-        muted: "#9b948a",
-        accent: "#6ec4a7",
-        accentSoft: "rgba(110,196,167,0.14)",
-        accentInk: "#071812",
-        gold: "#e2b86b",
-        goldSoft: "rgba(226,184,107,0.14)",
+        bg: "#0b0f0e",
+        surface: "#121716",
+        surfaceAlt: "#181f1d",
+        border: "#222c29",
+        borderStrong: "#313f3b",
+        text: "#f3f6f5",
+        muted: "#909e99",
+        accent: "#22a06b",
+        accentSoft: "rgba(34, 160, 107, 0.16)",
+        amber: "#f59e0b",
+        amberSoft: "rgba(245, 158, 11, 0.15)",
       }
     : {
-        bg: "#f5efe4",
-        surface: "#fffdfa",
-        surfaceAlt: "#faf5ec",
-        border: "#e3dacb",
-        borderStrong: "#cbbda6",
-        text: "#1c1815",
-        muted: "#6d6357",
-        accent: "#2c5e4f",
-        accentSoft: "#e6f0ec",
-        accentInk: "#fdfbf7",
-        gold: "#a87624",
-        goldSoft: "#f8efe0",
+        bg: "#f5f7f6",
+        surface: "#ffffff",
+        surfaceAlt: "#f2f5f4",
+        border: "#e6ece9",
+        borderStrong: "#cedad5",
+        text: "#111827",
+        muted: "#667085",
+        accent: "#146c43",
+        accentSoft: "#e8f5ee",
+        amber: "#b45309",
+        amberSoft: "#fef3c7",
       };
 
-  const navItems: {
+  const initials = (account.displayName || "B")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("");
+
+  const menuItems: {
     id: PortalSection;
     label: string;
-    shortLabel: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }[] = [
-    {
-      id: "stands",
-      label: "My Stands & Links",
-      shortLabel: "Stands",
-      icon: Link2,
-    },
-    {
-      id: "google_reviews",
-      label: "Google Review Studio",
-      shortLabel: "Google Review",
-      icon: Sparkles,
-    },
+    { id: "overview", label: "Dashboard", icon: LayoutDashboard },
+    { id: "stands", label: "Stands & Links", icon: Link2 },
+    { id: "google_reviews", label: "Google Review", icon: Sparkles },
     {
       id: "inbox",
       label: "Feedback Inbox",
-      shortLabel: "Feedback",
       icon: MessageSquareWarning,
       badge: unresolvedLow.length > 0 ? unresolvedLow.length : undefined,
     },
-    {
-      id: "account",
-      label: "My Account & Security",
-      shortLabel: "Account",
-      icon: KeyRound,
-    },
+    { id: "account", label: "Account & Security", icon: KeyRound },
   ];
 
-  return (
-    <div
-      className="relative min-h-[100dvh] transition-colors duration-200"
-      style={{ backgroundColor: ui.bg, color: ui.text }}
-    >
-      {/* Subtle Ambient Background Decor */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div
-          className="animate-aurora-a absolute -top-28 -left-24 h-96 w-96 rounded-full"
-          style={{
-            background: isDark
-              ? "radial-gradient(circle, rgba(110,196,167,0.10) 0%, transparent 70%)"
-              : "radial-gradient(circle, rgba(44,94,79,0.10) 0%, transparent 70%)",
-          }}
-        />
-        <div
-          className="animate-aurora-b absolute -right-24 -bottom-28 h-[420px] w-[420px] rounded-full"
-          style={{
-            background: isDark
-              ? "radial-gradient(circle, rgba(226,184,107,0.09) 0%, transparent 70%)"
-              : "radial-gradient(circle, rgba(184,132,47,0.11) 0%, transparent 70%)",
-          }}
-        />
-      </div>
-
-      {/* Top Navigation Header */}
-      <header
-        className="sticky top-0 z-30 border-b backdrop-blur-xl"
-        style={{
-          backgroundColor: isDark ? "rgba(18, 21, 27, 0.88)" : "rgba(255, 253, 250, 0.90)",
-          borderColor: ui.border,
-        }}
-      >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border shadow-xs"
-              style={{
-                backgroundColor: ui.accentSoft,
-                borderColor: isDark ? "rgba(110,196,167,0.28)" : "rgba(44,94,79,0.2)",
-                color: ui.accent,
-              }}
-            >
-              <Nfc className="h-5 w-5" strokeWidth={1.9} />
+  const renderSidebarContent = () => (
+    <div className="flex h-full flex-col justify-between p-5">
+      <div>
+        {/* Brand Logo */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="bento-hero flex h-9 w-9 items-center justify-center rounded-2xl text-white">
+              <Nfc className="h-4.5 w-4.5" strokeWidth={2.2} />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="truncate font-serif text-[17px] font-semibold leading-tight">
-                  {account.displayName}
-                </span>
-                <span
-                  className="hidden rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider sm:inline-block"
-                  style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
-                >
-                  {account.accountType === "card" ? "Stand Owner" : "Business Suite"}
-                </span>
-              </div>
-              <div className="font-mono text-[11px]" style={{ color: ui.muted }}>
-                ID: {account.loginId} · {products.length}{" "}
-                {products.length === 1 ? "smart stand" : "smart stands"}
+            <div>
+              <div className="text-[17px] font-bold leading-tight tracking-tight">TapSync</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: ui.muted }}>
+                Owner Studio
               </div>
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleMode}
-              aria-label="Toggle theme"
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition active:scale-95"
-              style={{
-                backgroundColor: ui.surface,
-                borderColor: ui.border,
-                color: ui.text,
-              }}
-            >
-              {isDark ? (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-[#e2b86b]" />
-                  <span className="hidden sm:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-[#2c5e4f]" />
-                  <span className="hidden sm:inline">Dark</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition active:scale-95"
-              style={{
-                backgroundColor: ui.surfaceAlt,
-                borderColor: ui.border,
-                color: ui.text,
-              }}
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg lg:hidden"
+            style={{ color: ui.muted }}
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        {/* Dedicated Page Navigation Bar */}
-        <div
-          className="border-t"
-          style={{ borderColor: ui.border }}
-        >
-          <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-6">
-            {navItems.map((item) => {
+        {/* Menu List */}
+        <div className="mt-8">
+          <div
+            className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em]"
+            style={{ color: ui.muted }}
+          >
+            Menu
+          </div>
+          <nav className="space-y-1">
+            {menuItems.map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSection(item.id)}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition"
+                  onClick={() => {
+                    setSection(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className="relative flex min-h-[42px] w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] transition"
                   style={{
-                    backgroundColor: active ? ui.accent : "transparent",
-                    borderColor: active ? ui.accent : "transparent",
-                    color: active ? ui.accentInk : ui.muted,
+                    backgroundColor: active ? ui.accentSoft : "transparent",
+                    color: active ? ui.text : ui.muted,
+                    fontWeight: active ? 700 : 500,
                   }}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{item.label}</span>
-                  <span className="sm:hidden">{item.shortLabel}</span>
+                  {active && (
+                    <span
+                      className="absolute top-2 bottom-2 -left-5 w-1.5 rounded-r-full"
+                      style={{ backgroundColor: ui.accent }}
+                    />
+                  )}
+                  <Icon
+                    className={`h-4.5 w-4.5 shrink-0 ${active ? "text-[#146c43] dark:text-[#2ebd7f]" : ""}`}
+                  />
+                  <span className="truncate">{item.label}</span>
                   {item.badge ? (
                     <span
-                      className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
-                      style={{
-                        backgroundColor: active ? "rgba(0,0,0,0.22)" : ui.gold,
-                        color: active ? "#ffffff" : isDark ? "#1a1204" : "#fffdfa",
-                      }}
+                      className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                      style={{ backgroundColor: ui.accent }}
                     >
                       {item.badge}
                     </span>
@@ -655,959 +585,1305 @@ export function PortalDashboardClient({
                 </button>
               );
             })}
-          </div>
+          </nav>
         </div>
-      </header>
+      </div>
 
-      <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        {/* Executive KPI Strip */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div
-            className="rounded-2xl border p-4"
-            style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: ui.muted }}>
-              <span>QR Scans</span>
-              <QrCode className="h-3.5 w-3.5" style={{ color: ui.accent }} />
-            </div>
-            <div className="mt-1.5 font-serif text-2xl font-semibold tabular-nums" style={{ color: ui.accent }}>
-              {totalScans.toLocaleString("en-IN")}
-            </div>
-          </div>
-
-          <div
-            className="rounded-2xl border p-4"
-            style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: ui.muted }}>
-              <span>NFC Taps</span>
-              <Nfc className="h-3.5 w-3.5 text-[#5b8bc0]" />
-            </div>
-            <div className="mt-1.5 font-serif text-2xl font-semibold tabular-nums text-[#5b8bc0]">
-              {totalTaps.toLocaleString("en-IN")}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSection("inbox");
-              setRatingFilter("low");
-            }}
-            className="cursor-pointer rounded-2xl border p-4 text-left transition hover:-translate-y-0.5"
-            style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: ui.muted }}>
-              <span>Private Alerts (1–3★)</span>
-              <MessageSquareWarning className="h-3.5 w-3.5" style={{ color: ui.gold }} />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="font-serif text-2xl font-semibold tabular-nums" style={{ color: ui.gold }}>
-                {lowReviews.length}
-              </span>
-              {unresolvedLow.length > 0 && (
-                <span className="text-[11px] font-medium" style={{ color: ui.muted }}>
-                  ({unresolvedLow.length} open)
-                </span>
-              )}
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSection("google_reviews")}
-            className="cursor-pointer rounded-2xl border p-4 text-left transition hover:-translate-y-0.5"
-            style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: ui.muted }}>
-              <span>Average Rating</span>
-              <Star className="h-3.5 w-3.5 text-[#d9a036]" fill="currentColor" />
-            </div>
-            <div className="mt-1.5 flex items-center gap-2 font-serif text-2xl font-semibold tabular-nums">
-              {avgRating}
-              <span className="font-sans text-[11px] font-normal" style={{ color: ui.muted }}>
-                ({reviews.length} total)
-              </span>
-            </div>
-          </button>
-        </div>
-
-        {/* ============================================================
-         * PAGE 1: MY STANDS & FULL SELF-SERVICE LINK CONTROLS
-         * ============================================================ */}
-        {section === "stands" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="font-serif text-2xl font-semibold tracking-tight">
-                  My Smart Stands &amp; Destination Control
-                </h1>
-                <p className="mt-0.5 text-xs" style={{ color: ui.muted }}>
-                  Switch any stand between your Google Review Page and any direct URL (Instagram, WhatsApp, Website, Menu) instantly.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSection("google_reviews")}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition"
-                style={{
-                  backgroundColor: ui.goldSoft,
-                  borderColor: isDark ? "rgba(226,184,107,0.3)" : "#e3cfa8",
-                  color: ui.gold,
-                }}
-              >
-                <Sparkles className="h-3.5 w-3.5" /> Open Google Review Studio →
-              </button>
-            </div>
-
-            {products.map((p) => {
-              const helperUrl = `${cleanBase}/r/${p.qr_short_code}`;
-              const qrPublicLink = `${cleanBase}/q/${p.qr_short_code}`;
-              const nfcPublicLink = `${cleanBase}/n/${p.nfc_short_code}`;
-              const usingHelper = (p.destination_url || "").includes(`/r/${p.qr_short_code}`);
-              const isPaused = p.status !== "active";
-
-              return (
-                <div
-                  key={p.id}
-                  className="rounded-[24px] border p-5 sm:p-6 space-y-5"
-                  style={{
-                    backgroundColor: ui.surface,
-                    borderColor: ui.border,
-                    boxShadow: isDark
-                      ? "0 16px 40px -24px rgba(0,0,0,0.6)"
-                      : "0 14px 36px -24px rgba(42,35,24,0.16)",
-                  }}
-                >
-                  {/* Card Top Bar */}
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className="rounded-lg border px-2.5 py-0.5 font-mono text-xs font-bold"
-                          style={{
-                            backgroundColor: ui.surfaceAlt,
-                            borderColor: ui.border,
-                          }}
-                        >
-                          {p.product_code}
-                        </span>
-
-                        {editingNameId === p.id ? (
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              value={nameDrafts[p.id] ?? ""}
-                              onChange={(e) =>
-                                setNameDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
-                              }
-                              className="h-8 rounded-lg border px-2.5 text-xs font-medium focus:outline-none"
-                              style={{
-                                backgroundColor: ui.surfaceAlt,
-                                borderColor: ui.borderStrong,
-                                color: ui.text,
-                              }}
-                              placeholder="e.g. Main Billing Counter"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleSaveCardLabel(p)}
-                              className="h-8 cursor-pointer rounded-lg px-2.5 text-xs font-semibold"
-                              style={{ backgroundColor: ui.accent, color: ui.accentInk }}
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingNameId(null)}
-                              className="h-8 cursor-pointer rounded-lg border px-2 text-xs"
-                              style={{ borderColor: ui.border }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5">
-                            <h2 className="font-serif text-lg font-semibold">{p.name}</h2>
-                            <button
-                              type="button"
-                              onClick={() => setEditingNameId(p.id)}
-                              title="Rename stand label"
-                              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md opacity-60 hover:opacity-100"
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </button>
-                          </div>
-                        )}
-
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold"
-                          style={{
-                            backgroundColor: isPaused ? ui.goldSoft : ui.accentSoft,
-                            color: isPaused ? ui.gold : ui.accent,
-                          }}
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                          {isPaused ? "Paused" : "Live"}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 text-xs" style={{ color: ui.muted }}>
-                        <span className="inline-flex items-center gap-1">
-                          <QrCode className="h-3.5 w-3.5" style={{ color: ui.accent }} />
-                          {p.qr_scan_count} QR scans
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Nfc className="h-3.5 w-3.5 text-[#5b8bc0]" />
-                          {p.nfc_tap_count} NFC taps
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] opacity-80">
-                          <Lock className="h-3 w-3" /> Hardware ID locked ({p.nfc_short_code})
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Card Utility Actions */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          downloadSingleQrPng({
-                            product_code: p.product_code,
-                            name: p.name,
-                            qr_link: qrPublicLink,
-                          })
-                        }
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition"
-                        style={{
-                          backgroundColor: ui.surfaceAlt,
-                          borderColor: ui.border,
-                          color: ui.text,
-                        }}
-                      >
-                        <Download className="h-3.5 w-3.5" /> QR PNG
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => copyText(`qr-${p.id}`, qrPublicLink, "Stand short link copied!")}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition"
-                        style={{
-                          backgroundColor: ui.surfaceAlt,
-                          borderColor: ui.border,
-                          color: ui.text,
-                        }}
-                      >
-                        {copiedId === `qr-${p.id}` ? (
-                          <Check className="h-3.5 w-3.5" style={{ color: ui.accent }} />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        Copy Link
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={togglingStatusId === p.id}
-                        onClick={() => handleToggleCardStatus(p)}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition"
-                        style={{
-                          backgroundColor: ui.surfaceAlt,
-                          borderColor: ui.border,
-                          color: isPaused ? ui.accent : ui.muted,
-                        }}
-                      >
-                        {isPaused ? (
-                          <>
-                            <PlayCircle className="h-3.5 w-3.5" /> Resume Stand
-                          </>
-                        ) : (
-                          <>
-                            <PauseCircle className="h-3.5 w-3.5" /> Pause Stand
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Mode Switcher: Google Review Helper vs Direct Custom Link */}
-                  <div
-                    className="grid grid-cols-1 gap-3 rounded-2xl border p-3.5 sm:grid-cols-2"
-                    style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
-                  >
-                    <div
-                      className="flex flex-col justify-between rounded-xl border p-3.5 transition"
-                      style={{
-                        backgroundColor: usingHelper ? ui.surface : "transparent",
-                        borderColor: usingHelper ? ui.accent : ui.border,
-                      }}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                            <Sparkles className="h-3.5 w-3.5" style={{ color: ui.gold }} />
-                            Mode A · Smart Google Review Page
-                          </span>
-                          {usingHelper && (
-                            <span
-                              className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                              style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
-                            >
-                              ACTIVE
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-[11px] leading-relaxed" style={{ color: ui.muted }}>
-                          1–3★ ratings stay private in your inbox; 4–5★ visitors get tailored AI Google reviews.
-                        </p>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {!usingHelper && (
-                          <button
-                            type="button"
-                            disabled={savingLinkId === p.id}
-                            onClick={() => handleSaveLink(p, helperUrl)}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold"
-                            style={{ backgroundColor: ui.accent, color: ui.accentInk }}
-                          >
-                            Activate Review Mode
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStudioProductId(p.id);
-                            setSection("google_reviews");
-                          }}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold"
-                          style={{ borderColor: ui.border, backgroundColor: ui.surface }}
-                        >
-                          Customize Review Page →
-                        </button>
-                      </div>
-                    </div>
-
-                    <div
-                      className="flex flex-col justify-between rounded-xl border p-3.5 transition"
-                      style={{
-                        backgroundColor: !usingHelper ? ui.surface : "transparent",
-                        borderColor: !usingHelper ? ui.accent : ui.border,
-                      }}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                            <Globe className="h-3.5 w-3.5" style={{ color: ui.accent }} />
-                            Mode B · Direct Custom Link
-                          </span>
-                          {!usingHelper && p.destination_url && (
-                            <span
-                              className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                              style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
-                            >
-                              ACTIVE
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-[11px] leading-relaxed" style={{ color: ui.muted }}>
-                          Send taps &amp; scans straight to Instagram, WhatsApp, YouTube, Menu, or your Website.
-                        </p>
-                      </div>
-
-                      <div className="mt-3 flex gap-1.5">
-                        <input
-                          value={usingHelper ? "" : linkDrafts[p.id] ?? ""}
-                          onChange={(e) =>
-                            setLinkDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
-                          }
-                          placeholder="https://instagram.com/yourshop or website"
-                          className="h-8 min-w-0 flex-1 rounded-lg border px-2.5 font-mono text-[11px] focus:outline-none"
-                          style={{
-                            backgroundColor: ui.surface,
-                            borderColor: ui.borderStrong,
-                            color: ui.text,
-                          }}
-                        />
-                        <button
-                          type="button"
-                          disabled={savingLinkId === p.id || !(linkDrafts[p.id] || "").trim() || (linkDrafts[p.id] || "").includes(`/r/${p.qr_short_code}`)}
-                          onClick={() => handleSaveLink(p)}
-                          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-3 text-xs font-semibold disabled:opacity-45"
-                          style={{ backgroundColor: ui.accent, color: ui.accentInk }}
-                        >
-                          <Save className="h-3 w-3" /> Set URL
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Live Hardware Endpoints */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: ui.muted }}>
-                    <span className="truncate font-mono">
-                      Current destination:{" "}
-                      <strong style={{ color: ui.text }}>
-                        {p.destination_url || "Not set yet"}
-                      </strong>
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <a
-                        href={qrPublicLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold hover:underline"
-                        style={{ color: ui.accent }}
-                      >
-                        Test Live Stand <ExternalLink className="h-3 w-3" />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => copyText(`nfc-${p.id}`, nfcPublicLink, "NFC URL copied!")}
-                        className="cursor-pointer hover:underline"
-                      >
-                        Copy NFC URL
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+      {/* Donezo Bottom Promo / Live Stand Card */}
+      <div className="space-y-3">
+        {studioProduct && (
+          <div className="bento-hero rounded-[22px] p-4 text-white">
+            <div className="text-xs font-bold">Test Your Live Stand</div>
+            <p className="mt-1 text-[11px] leading-relaxed text-white/80">
+              Preview exactly what customers see when they tap or scan {studioProduct.product_code}.
+            </p>
+            <a
+              href={`${cleanBase}/r/${studioProduct.qr_short_code}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full bg-white text-xs font-bold text-[#111827] transition hover:opacity-95"
+            >
+              Open Review Page <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
           </div>
         )}
 
-        {/* ============================================================
-         * PAGE 2: DEDICATED GOOGLE REVIEW STUDIO (SEPARATE PAGE)
-         * ============================================================ */}
-        {section === "google_reviews" && studioProduct && studioDraft && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div
-                  className="mb-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.13em]"
-                  style={{ backgroundColor: ui.goldSoft, color: ui.gold }}
-                >
-                  <Sparkles className="h-3 w-3" /> Dedicated Google Review Control
-                </div>
-                <h1 className="font-serif text-2xl font-semibold tracking-tight">
-                  Google Review Studio
-                </h1>
-                <p className="mt-0.5 text-xs" style={{ color: ui.muted }}>
-                  Train your review assistant around your exact shop, set your Google Review link, and preview what customers see.
-                </p>
-              </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-xs font-semibold transition hover:opacity-85"
+          style={{
+            backgroundColor: ui.surfaceAlt,
+            borderColor: ui.border,
+            color: ui.muted,
+          }}
+        >
+          <LogOut className="h-4 w-4" />
+          Logout
+        </button>
+      </div>
+    </div>
+  );
 
-              <div className="flex flex-wrap items-center gap-2">
-                {products.length > 1 && (
-                  <select
-                    value={studioProduct.id}
-                    onChange={(e) => setStudioProductId(e.target.value)}
-                    className="h-9 rounded-xl border px-3 text-xs font-semibold focus:outline-none"
+  return (
+    <div
+      className="flex min-h-[100dvh]"
+      style={{ backgroundColor: ui.bg, color: ui.text }}
+    >
+      {/* Desktop Donezo Left Sidebar */}
+      <aside
+        className="sticky top-0 hidden h-screen w-[248px] shrink-0 border-r lg:block"
+        style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+      >
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside
+            className="fixed inset-y-0 left-0 z-10 w-[264px] border-r shadow-2xl"
+            style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+          >
+            {renderSidebarContent()}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Header Bar (Donezo rounded white bar feel) */}
+        <header
+          className="sticky top-0 z-30 border-b px-4 py-3 sm:px-7"
+          style={{
+            backgroundColor: ui.surface,
+            borderColor: ui.border,
+          }}
+        >
+          <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border lg:hidden"
+                style={{ borderColor: ui.border, backgroundColor: ui.surfaceAlt }}
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              {/* Pill Search Bar */}
+              <div
+                className="hidden h-10 w-[290px] items-center gap-2 rounded-full border px-4 sm:flex"
+                style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+              >
+                <Search className="h-3.5 w-3.5 shrink-0" style={{ color: ui.muted }} />
+                <input
+                  value={inboxQuery}
+                  onChange={(e) => {
+                    setInboxQuery(e.target.value);
+                    if (section !== "inbox" && e.target.value.trim().length > 1) {
+                      setSection("inbox");
+                    }
+                  }}
+                  placeholder="Search reviews, customer, phone…"
+                  className="w-full bg-transparent text-xs focus:outline-none"
+                  style={{ color: ui.text }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={toggleMode}
+                aria-label="Toggle theme"
+                className="inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-95"
+                style={{
+                  backgroundColor: ui.surfaceAlt,
+                  borderColor: ui.border,
+                  color: ui.text,
+                }}
+              >
+                {isDark ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5 text-amber-400" />
+                    <span className="hidden sm:inline">Light</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5 text-[#146c43]" />
+                    <span className="hidden sm:inline">Dark</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSection("account")}
+                className="flex cursor-pointer items-center gap-2.5 rounded-full border py-1 pr-3.5 pl-1.5 transition hover:opacity-90"
+                style={{ borderColor: ui.border, backgroundColor: ui.surfaceAlt }}
+              >
+                <span className="bento-hero flex h-7.5 w-7.5 items-center justify-center rounded-full text-xs font-bold text-white">
+                  {initials || "TS"}
+                </span>
+                <div className="hidden text-left sm:block">
+                  <div className="max-w-[140px] truncate text-xs font-bold leading-tight">
+                    {account.displayName}
+                  </div>
+                  <div className="font-mono text-[10px]" style={{ color: ui.muted }}>
+                    {account.loginId}
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Page Body */}
+        <main className="mx-auto w-full max-w-[1280px] flex-1 space-y-6 px-4 py-6 sm:px-7">
+          {/* ============================================================
+           * SECTION 1: DONEZO EXECUTIVE OVERVIEW BENTO DASHBOARD
+           * ============================================================ */}
+          {section === "overview" && (
+            <div className="space-y-5 animate-login-enter">
+              {/* Header row */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h1 className="text-[28px] font-bold leading-tight tracking-tight">
+                    Dashboard
+                  </h1>
+                  <p className="mt-1 text-sm" style={{ color: ui.muted }}>
+                    Monitor scans, control your smart stands, and grow 5-star Google reviews with ease.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSection("google_reviews")}
+                    className="bento-hero inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-5 text-xs font-semibold text-white transition hover:opacity-95"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" /> Google Review Studio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSection("stands")}
+                    className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border px-5 text-xs font-semibold transition"
                     style={{
                       backgroundColor: ui.surface,
                       borderColor: ui.borderStrong,
                       color: ui.text,
                     }}
                   >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.product_code} · {p.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                <a
-                  href={`${cleanBase}/r/${studioProduct.qr_short_code}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold"
-                  style={{
-                    backgroundColor: ui.surface,
-                    borderColor: ui.border,
-                    color: ui.text,
-                  }}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" /> Open Live Review Page
-                </a>
+                    <Link2 className="h-3.5 w-3.5" /> Change Stand Link
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              {/* Left 7 Cols: Business Profile & AI Controls */}
-              <div
-                className="space-y-4 rounded-[24px] border p-5 sm:p-6 lg:col-span-7"
-                style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3.5" style={{ borderColor: ui.border }}>
-                  <div>
-                    <div className="text-sm font-semibold">
-                      {studioProduct.product_code} · {studioProduct.name}
-                    </div>
-                    <div className="text-[11px]" style={{ color: ui.muted }}>
-                      {studioUsingHelper
-                        ? "Smart Review Page is currently ACTIVE on this stand."
-                        : "Stand is currently pointing to a custom URL. Click 'Save & Activate' below to switch."}
-                    </div>
+              {/* 4 Donezo Bento KPI Cards (1st Hero Forest Green + 3 Crisp White Cards) */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {/* HERO GREEN CARD */}
+                <button
+                  type="button"
+                  onClick={() => setSection("stands")}
+                  className="bento-hero card-interactive cursor-pointer rounded-[24px] p-5.5 text-left"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13.5px] font-medium text-white/90">
+                      Total Interactions
+                    </span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#111827]">
+                      <ArrowUpRight className="h-4 w-4" strokeWidth={2.2} />
+                    </span>
                   </div>
-                  <span
-                    className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
-                    style={{
-                      backgroundColor: studioUsingHelper ? ui.accentSoft : ui.goldSoft,
-                      color: studioUsingHelper ? ui.accent : ui.gold,
-                    }}
-                  >
-                    {studioUsingHelper ? "Active on Stand" : "Stand on Custom Link"}
-                  </span>
+                  <div className="mt-4 text-[36px] font-bold leading-none tracking-tight text-white tabular-nums">
+                    {totalInteractions.toLocaleString("en-IN")}
+                  </div>
+                  <div className="mt-4 flex items-center gap-2 text-xs text-white/85">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-white/25 bg-white/15 px-1.5 py-0.5 text-[10.5px] font-semibold">
+                      <TrendingUp className="h-2.5 w-2.5" /> {activeCount}/{products.length} Live
+                    </span>
+                    <span>QR + NFC combined</span>
+                  </div>
+                </button>
+
+                {/* WHITE CARD 2 */}
+                <button
+                  type="button"
+                  onClick={() => setSection("stands")}
+                  className="card-interactive cursor-pointer rounded-[24px] border p-5.5 text-left"
+                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13.5px] font-semibold">QR Scans</span>
+                    <span
+                      className="flex h-9 w-9 items-center justify-center rounded-full border"
+                      style={{ borderColor: ui.borderStrong }}
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                  <div className="mt-4 text-[36px] font-bold leading-none tracking-tight tabular-nums">
+                    {totalScans.toLocaleString("en-IN")}
+                  </div>
+                  <div className="mt-4 flex items-center gap-2 text-xs" style={{ color: ui.muted }}>
+                    <span
+                      className="rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+                      style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
+                    >
+                      Camera
+                    </span>
+                    <span>Printed stand scans</span>
+                  </div>
+                </button>
+
+                {/* WHITE CARD 3 */}
+                <button
+                  type="button"
+                  onClick={() => setSection("stands")}
+                  className="card-interactive cursor-pointer rounded-[24px] border p-5.5 text-left"
+                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13.5px] font-semibold">NFC Taps</span>
+                    <span
+                      className="flex h-9 w-9 items-center justify-center rounded-full border"
+                      style={{ borderColor: ui.borderStrong }}
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                  <div className="mt-4 text-[36px] font-bold leading-none tracking-tight tabular-nums">
+                    {totalTaps.toLocaleString("en-IN")}
+                  </div>
+                  <div className="mt-4 flex items-center gap-2 text-xs" style={{ color: ui.muted }}>
+                    <span
+                      className="rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+                      style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
+                    >
+                      Contactless
+                    </span>
+                    <span>Phone tap triggers</span>
+                  </div>
+                </button>
+
+                {/* WHITE CARD 4 */}
+                <button
+                  type="button"
+                  onClick={() => setSection("inbox")}
+                  className="card-interactive cursor-pointer rounded-[24px] border p-5.5 text-left"
+                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13.5px] font-semibold">Average Rating</span>
+                    <span
+                      className="flex h-9 w-9 items-center justify-center rounded-full border"
+                      style={{ borderColor: ui.borderStrong }}
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-baseline gap-2 text-[36px] font-bold leading-none tracking-tight tabular-nums">
+                    {avgRating}
+                    <Star className="h-6 w-6 text-amber-500" fill="currentColor" />
+                  </div>
+                  <div className="mt-4 flex items-center gap-2 text-xs" style={{ color: ui.muted }}>
+                    <span
+                      className="rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+                      style={{
+                        backgroundColor: unresolvedLow.length > 0 ? ui.amberSoft : ui.accentSoft,
+                        color: unresolvedLow.length > 0 ? ui.amber : ui.accent,
+                      }}
+                    >
+                      {unresolvedLow.length > 0
+                        ? `${unresolvedLow.length} Private Alert`
+                        : `${reviews.length} Reviews`}
+                    </span>
+                    <span>View inbox</span>
+                  </div>
+                </button>
+              </div>
+
+              {/* Donezo Middle Bento Row: Pill Column Analytics + Active Stand Control + Satisfaction Gauge */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                {/* 5-Star Pill Column Distribution (Donezo Rounded Pill Bars) */}
+                <div
+                  className="rounded-[24px] border p-5.5 lg:col-span-5"
+                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-[15px] font-bold">Rating Analytics</h2>
+                      <p className="text-xs" style={{ color: ui.muted }}>
+                        5★ to 1★ customer sentiment breakdown
+                      </p>
+                    </div>
+                    <span
+                      className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+                      style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
+                    >
+                      {happyPct}% Positive
+                    </span>
+                  </div>
+
+                  {/* Donezo Vertical Rounded Pill Bars */}
+                  <div className="mt-6 grid grid-cols-5 items-end gap-3 h-[155px] px-2">
+                    {ratingCounts.map((r) => {
+                      const barHeight = r.count > 0 ? Math.max(26, Math.round((r.pct / 100) * 130)) : 32;
+                      const isPositive = r.stars >= 4;
+                      return (
+                        <div key={r.stars} className="flex flex-col items-center gap-2">
+                          <span className="font-mono text-[11px] font-bold" style={{ color: ui.muted }}>
+                            {r.count}
+                          </span>
+                          <div
+                            className={`w-full max-w-[42px] rounded-full transition-all ${
+                              r.count === 0 ? "bento-hatch border" : ""
+                            }`}
+                            style={{
+                              height: `${barHeight}px`,
+                              borderColor: r.count === 0 ? ui.borderStrong : "transparent",
+                              backgroundColor:
+                                r.count === 0
+                                  ? undefined
+                                  : isPositive
+                                    ? r.stars === 5
+                                      ? "#146c43"
+                                      : "#3ca370"
+                                    : "#f59e0b",
+                            }}
+                          />
+                          <span className="text-xs font-bold">{r.stars}★</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {/* Optional Website Auto-Fill */}
+                {/* Active Stands Quick Switcher */}
                 <div
-                  className="rounded-2xl border p-3.5 space-y-2"
-                  style={{
-                    backgroundColor: ui.surfaceAlt,
-                    borderColor: ui.border,
-                  }}
+                  className="rounded-[24px] border p-5.5 flex flex-col justify-between lg:col-span-4"
+                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
                 >
-                  <label className="flex items-center gap-1.5 text-xs font-semibold">
-                    <Globe className="h-3.5 w-3.5" style={{ color: ui.accent }} />
-                    Auto-Fill from Your Website (Optional)
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-[15px] font-bold">Your Smart Stands</h2>
+                      <button
+                        type="button"
+                        onClick={() => setSection("stands")}
+                        className="cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold"
+                        style={{ borderColor: ui.borderStrong }}
+                      >
+                        Manage
+                      </button>
+                    </div>
+                    <div className="mt-4 space-y-2.5">
+                      {products.slice(0, 3).map((p) => {
+                        const onReview = (p.destination_url || "").includes(
+                          `/r/${p.qr_short_code}`
+                        );
+                        return (
+                          <div
+                            key={p.id}
+                            className="flex items-center justify-between gap-2 rounded-2xl border p-3"
+                            style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-xs font-bold">
+                                  {p.product_code}
+                                </span>
+                                <span className="truncate text-xs font-semibold">{p.name}</span>
+                              </div>
+                              <div className="mt-0.5 truncate text-[11px]" style={{ color: ui.muted }}>
+                                {onReview
+                                  ? "Mode: Smart Google Review"
+                                  : p.destination_url || "No link set"}
+                              </div>
+                            </div>
+                            <span
+                              className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                              style={{
+                                backgroundColor:
+                                  p.status === "active" ? ui.accentSoft : ui.amberSoft,
+                                color: p.status === "active" ? ui.accent : ui.amber,
+                              }}
+                            >
+                              {p.status === "active" ? "Live" : "Paused"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSection("stands")}
+                    className="bento-hero mt-4 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-xs font-semibold text-white"
+                  >
+                    Switch Destination Mode →
+                  </button>
+                </div>
+
+                {/* Recent Feedback Feed */}
+                <div
+                  className="rounded-[24px] border p-5.5 flex flex-col justify-between lg:col-span-3"
+                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-[15px] font-bold">Latest Feedback</h2>
+                      <button
+                        type="button"
+                        onClick={() => setSection("inbox")}
+                        className="cursor-pointer text-xs font-semibold"
+                        style={{ color: ui.accent }}
+                      >
+                        All →
+                      </button>
+                    </div>
+
+                    {reviews.length === 0 ? (
+                      <div
+                        className="mt-6 rounded-2xl border border-dashed p-6 text-center text-xs"
+                        style={{ borderColor: ui.borderStrong, color: ui.muted }}
+                      >
+                        Customer ratings will appear here as soon as visitors scan your stand.
+                      </div>
+                    ) : (
+                      <div className="mt-4 space-y-2.5">
+                        {reviews.slice(0, 3).map((r) => (
+                          <div
+                            key={r.id}
+                            className="rounded-2xl border p-3 text-xs"
+                            style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold">{r.rating}.0 ★</span>
+                              <span
+                                className="text-[10px] font-semibold"
+                                style={{
+                                  color: r.routed_to === "google" ? ui.accent : ui.amber,
+                                }}
+                              >
+                                {r.routed_to === "google" ? "Google" : "Private"}
+                              </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-[11px]" style={{ color: ui.muted }}>
+                              {r.review_text || (r.tags || []).join(", ") || "Star rating submitted"}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+           * SECTION 2: STANDS & FULL LINK CONTROLS
+           * ============================================================ */}
+          {section === "stands" && (
+            <div className="space-y-4 animate-login-enter">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-[26px] font-bold tracking-tight">
+                    Stands &amp; Destination Control
+                  </h1>
+                  <p className="mt-0.5 text-sm" style={{ color: ui.muted }}>
+                    Switch any stand between your Google Review Studio and any direct link instantly.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSection("google_reviews")}
+                  className="bento-hero inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4.5 text-xs font-semibold text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> Configure Google Review →
+                </button>
+              </div>
+
+              {products.map((p) => {
+                const helperUrl = `${cleanBase}/r/${p.qr_short_code}`;
+                const qrPublicLink = `${cleanBase}/q/${p.qr_short_code}`;
+                const nfcPublicLink = `${cleanBase}/n/${p.nfc_short_code}`;
+                const usingHelper = (p.destination_url || "").includes(`/r/${p.qr_short_code}`);
+                const isPaused = p.status !== "active";
+
+                return (
+                  <div
+                    key={p.id}
+                    className="rounded-[24px] border p-5.5 space-y-5 shadow-xs"
+                    style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="rounded-lg border px-2.5 py-0.5 font-mono text-xs font-bold"
+                            style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                          >
+                            {p.product_code}
+                          </span>
+
+                          {editingNameId === p.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                value={nameDrafts[p.id] ?? ""}
+                                onChange={(e) =>
+                                  setNameDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                                }
+                                className="h-8 rounded-lg border px-2.5 text-xs font-medium focus:outline-none"
+                                style={{
+                                  backgroundColor: ui.surfaceAlt,
+                                  borderColor: ui.borderStrong,
+                                  color: ui.text,
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleSaveCardLabel(p)}
+                                className="bento-hero h-8 cursor-pointer rounded-full px-3 text-xs font-semibold text-white"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingNameId(null)}
+                                className="h-8 cursor-pointer rounded-full border px-2.5 text-xs"
+                                style={{ borderColor: ui.border }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <h2 className="text-lg font-bold">{p.name}</h2>
+                              <button
+                                type="button"
+                                onClick={() => setEditingNameId(p.id)}
+                                title="Rename stand"
+                                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md opacity-60 hover:opacity-100"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                            style={{
+                              backgroundColor: isPaused ? ui.amberSoft : ui.accentSoft,
+                              color: isPaused ? ui.amber : ui.accent,
+                            }}
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                            {isPaused ? "Paused" : "Live"}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 text-xs" style={{ color: ui.muted }}>
+                          <span className="inline-flex items-center gap-1">
+                            <QrCode className="h-3.5 w-3.5" style={{ color: ui.accent }} />
+                            {p.qr_scan_count} QR scans
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Nfc className="h-3.5 w-3.5 text-blue-600" />
+                            {p.nfc_tap_count} NFC taps
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                            <Lock className="h-3 w-3" /> Hardware ID locked ({p.nfc_short_code})
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadSingleQrPng({
+                              product_code: p.product_code,
+                              name: p.name,
+                              qr_link: qrPublicLink,
+                            })
+                          }
+                          className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                          style={{
+                            backgroundColor: ui.surfaceAlt,
+                            borderColor: ui.border,
+                            color: ui.text,
+                          }}
+                        >
+                          <Download className="h-3.5 w-3.5" /> QR PNG
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => copyText(`qr-${p.id}`, qrPublicLink, "Stand link copied!")}
+                          className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                          style={{
+                            backgroundColor: ui.surfaceAlt,
+                            borderColor: ui.border,
+                            color: ui.text,
+                          }}
+                        >
+                          {copiedId === `qr-${p.id}` ? (
+                            <Check className="h-3.5 w-3.5" style={{ color: ui.accent }} />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          Copy Link
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={togglingStatusId === p.id}
+                          onClick={() => handleToggleCardStatus(p)}
+                          className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                          style={{
+                            backgroundColor: ui.surfaceAlt,
+                            borderColor: ui.border,
+                            color: isPaused ? ui.accent : ui.muted,
+                          }}
+                        >
+                          {isPaused ? (
+                            <>
+                              <PlayCircle className="h-3.5 w-3.5" /> Resume
+                            </>
+                          ) : (
+                            <>
+                              <PauseCircle className="h-3.5 w-3.5" /> Pause
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Two Crisp Mode Cards */}
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                      <div
+                        className="flex flex-col justify-between rounded-2xl border p-4"
+                        style={{
+                          backgroundColor: usingHelper ? ui.accentSoft : ui.surfaceAlt,
+                          borderColor: usingHelper ? ui.accent : ui.border,
+                        }}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold">
+                              Mode A · Smart Google Review Page
+                            </span>
+                            {usingHelper && (
+                              <span
+                                className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+                                style={{ backgroundColor: ui.accent }}
+                              >
+                                ACTIVE
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
+                            1–3★ ratings stay private in your inbox; 4–5★ visitors get tailored Google review drafts.
+                          </p>
+                        </div>
+
+                        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                          {!usingHelper && (
+                            <button
+                              type="button"
+                              disabled={savingLinkId === p.id}
+                              onClick={() => handleSaveLink(p, helperUrl)}
+                              className="bento-hero inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white"
+                            >
+                              Activate Review Mode
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStudioProductId(p.id);
+                              setSection("google_reviews");
+                            }}
+                            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                            style={{ backgroundColor: ui.surface, borderColor: ui.borderStrong }}
+                          >
+                            Edit Review Settings →
+                          </button>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex flex-col justify-between rounded-2xl border p-4"
+                        style={{
+                          backgroundColor: !usingHelper ? ui.accentSoft : ui.surfaceAlt,
+                          borderColor: !usingHelper ? ui.accent : ui.border,
+                        }}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold">
+                              Mode B · Direct Custom Website / Social Link
+                            </span>
+                            {!usingHelper && p.destination_url && (
+                              <span
+                                className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+                                style={{ backgroundColor: ui.accent }}
+                              >
+                                ACTIVE
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
+                            Open Instagram, WhatsApp, YouTube, Digital Menu, or your Website directly.
+                          </p>
+                        </div>
+
+                        <div className="mt-3.5 flex gap-2">
+                          <input
+                            value={usingHelper ? "" : linkDrafts[p.id] ?? ""}
+                            onChange={(e) =>
+                              setLinkDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                            }
+                            placeholder="https://instagram.com/yourshop"
+                            className="h-9 min-w-0 flex-1 rounded-full border px-3.5 font-mono text-xs focus:outline-none"
+                            style={{
+                              backgroundColor: ui.surface,
+                              borderColor: ui.borderStrong,
+                              color: ui.text,
+                            }}
+                          />
+                          <button
+                            type="button"
+                            disabled={
+                              savingLinkId === p.id ||
+                              !(linkDrafts[p.id] || "").trim() ||
+                              (linkDrafts[p.id] || "").includes(`/r/${p.qr_short_code}`)
+                            }
+                            onClick={() => handleSaveLink(p)}
+                            className="bento-hero inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white disabled:opacity-45"
+                          >
+                            <Save className="h-3.5 w-3.5" /> Save URL
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs"
+                      style={{ borderColor: ui.border, color: ui.muted }}
+                    >
+                      <span className="truncate font-mono">
+                        Active target: <strong style={{ color: ui.text }}>{p.destination_url || "Not set"}</strong>
+                      </span>
+                      <div className="flex items-center gap-4">
+                        <a
+                          href={qrPublicLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold hover:underline"
+                          style={{ color: ui.accent }}
+                        >
+                          Test Live Redirect <ExternalLink className="h-3 w-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => copyText(`nfc-${p.id}`, nfcPublicLink, "NFC URL copied!")}
+                          className="cursor-pointer font-medium hover:underline"
+                        >
+                          Copy NFC Link
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ============================================================
+           * SECTION 3: DEDICATED GOOGLE REVIEW STUDIO PAGE
+           * ============================================================ */}
+          {section === "google_reviews" && studioProduct && studioDraft && (
+            <div className="space-y-5 animate-login-enter">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-[26px] font-bold tracking-tight">
+                    Google Review Studio
+                  </h1>
+                  <p className="mt-0.5 text-sm" style={{ color: ui.muted }}>
+                    Customize your shop details, direct Google Review link, and preview live customer review drafts.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {products.length > 1 && (
+                    <select
+                      value={studioProduct.id}
+                      onChange={(e) => setStudioProductId(e.target.value)}
+                      className="h-9.5 rounded-full border px-4 text-xs font-semibold focus:outline-none"
+                      style={{
+                        backgroundColor: ui.surface,
+                        borderColor: ui.borderStrong,
+                        color: ui.text,
+                      }}
+                    >
+                      {products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.product_code} · {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <a
+                    href={`${cleanBase}/r/${studioProduct.qr_short_code}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9.5 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold"
+                    style={{
+                      backgroundColor: ui.surface,
+                      borderColor: ui.borderStrong,
+                      color: ui.text,
+                    }}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> Preview Customer Page
+                  </a>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Left 7 cols: Form */}
+                <div
+                  className="space-y-4 rounded-[24px] border p-6 lg:col-span-7"
+                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                >
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 border-b pb-3.5"
+                    style={{ borderColor: ui.border }}
+                  >
+                    <div>
+                      <div className="text-sm font-bold">
+                        {studioProduct.product_code} · {studioProduct.name}
+                      </div>
+                      <div className="text-xs" style={{ color: ui.muted }}>
+                        {studioUsingHelper
+                          ? "Google Review Helper is currently LIVE on this stand."
+                          : "Stand is currently on a direct link — click Save & Activate to switch."}
+                      </div>
+                    </div>
+                    <span
+                      className="rounded-full px-3 py-1 text-[10.5px] font-bold"
+                      style={{
+                        backgroundColor: studioUsingHelper ? ui.accentSoft : ui.amberSoft,
+                        color: studioUsingHelper ? ui.accent : ui.amber,
+                      }}
+                    >
+                      {studioUsingHelper ? "Active on Stand" : "Custom URL Active"}
+                    </span>
+                  </div>
+
+                  {/* Website Auto-Fill */}
+                  <div
+                    className="rounded-2xl border p-3.5 space-y-2"
+                    style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                  >
+                    <label className="flex items-center gap-1.5 text-xs font-bold">
+                      <Globe className="h-3.5 w-3.5" style={{ color: ui.accent }} />
+                      Auto-Fill from Shop Website (Optional)
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <input
+                        value={studioDraft.website_url || ""}
+                        onChange={(e) =>
+                          setProfileDrafts((prev) => ({
+                            ...prev,
+                            [studioProduct.id]: { ...studioDraft, website_url: e.target.value },
+                          }))
+                        }
+                        placeholder="https://yourbusiness.com"
+                        className="h-9.5 flex-1 rounded-full border px-3.5 font-mono text-xs focus:outline-none"
+                        style={{
+                          backgroundColor: ui.surface,
+                          borderColor: ui.border,
+                          color: ui.text,
+                        }}
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          autofillId === studioProduct.id ||
+                          !(studioDraft.website_url || "").trim()
+                        }
+                        onClick={async () => {
+                          setAutofillId(studioProduct.id);
+                          try {
+                            const res = await analyzeWebsiteForReviewAction({
+                              url: studioDraft.website_url || "",
+                              productId: studioProduct.id,
+                              draftGeminiKey: geminiDrafts[studioProduct.id] || undefined,
+                              asAdmin: false,
+                            });
+                            if (res.error || !res.result) {
+                              toast.error(res.error || "Could not read website.");
+                              return;
+                            }
+                            setProfileDrafts((prev) => ({
+                              ...prev,
+                              [studioProduct.id]: {
+                                ...studioDraft,
+                                website_url: res.result!.website_url,
+                                business_name:
+                                  res.result!.business_name || studioDraft.business_name,
+                                category: res.result!.category,
+                                highlights: res.result!.highlights,
+                                about_business:
+                                  res.result!.about_business || studioDraft.about_business,
+                              },
+                            }));
+                            toast.success("Auto-filled from website!");
+                          } finally {
+                            setAutofillId(null);
+                          }
+                        }}
+                        className="bento-hero inline-flex h-9.5 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white disabled:opacity-45"
+                      >
+                        {autofillId === studioProduct.id ? "Scanning…" : "Auto-Fill"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold">Shop / Business Name *</label>
+                      <input
+                        value={studioDraft.business_name}
+                        onChange={(e) =>
+                          setProfileDrafts((prev) => ({
+                            ...prev,
+                            [studioProduct.id]: { ...studioDraft, business_name: e.target.value },
+                          }))
+                        }
+                        className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
+                        style={{
+                          backgroundColor: ui.surfaceAlt,
+                          borderColor: ui.border,
+                          color: ui.text,
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold">Business Category</label>
+                      <select
+                        value={studioDraft.category}
+                        onChange={(e) => {
+                          const cat = BUSINESS_CATEGORIES.find((c) => c.id === e.target.value);
+                          setProfileDrafts((prev) => ({
+                            ...prev,
+                            [studioProduct.id]: {
+                              ...studioDraft,
+                              category: e.target.value,
+                              highlights: cat ? cat.defaultHighlights : studioDraft.highlights,
+                            },
+                          }));
+                        }}
+                        className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
+                        style={{
+                          backgroundColor: ui.surfaceAlt,
+                          borderColor: ui.border,
+                          color: ui.text,
+                        }}
+                      >
+                        {BUSINESS_CATEGORIES.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-xs font-semibold">
+                        Direct Google Review Link (for 4–5★ button)
+                      </label>
+                      <input
+                        value={studioDraft.google_review_url || ""}
+                        onChange={(e) =>
+                          setProfileDrafts((prev) => ({
+                            ...prev,
+                            [studioProduct.id]: {
+                              ...studioDraft,
+                              google_review_url: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="https://g.page/r/.../review"
+                        className="h-10 w-full rounded-xl border px-3 font-mono text-[11px] focus:outline-none"
+                        style={{
+                          backgroundColor: ui.surfaceAlt,
+                          borderColor: ui.border,
+                          color: ui.text,
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold">Default Language</label>
+                      <select
+                        value={studioDraft.language}
+                        onChange={(e) => {
+                          const lang = e.target.value as ReviewLanguage;
+                          setPreviewLang(lang);
+                          setProfileDrafts((prev) => ({
+                            ...prev,
+                            [studioProduct.id]: { ...studioDraft, language: lang },
+                          }));
+                        }}
+                        className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
+                        style={{
+                          backgroundColor: ui.surfaceAlt,
+                          borderColor: ui.border,
+                          color: ui.text,
+                        }}
+                      >
+                        <option value="english">English</option>
+                        <option value="hinglish">Hinglish</option>
+                        <option value="hindi">Hindi</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">
+                      Keywords &amp; Highlights (comma-separated chips)
+                    </label>
                     <input
-                      value={studioDraft.website_url || ""}
+                      value={studioDraft.highlights.join(", ")}
                       onChange={(e) =>
                         setProfileDrafts((prev) => ({
                           ...prev,
-                          [studioProduct.id]: { ...studioDraft, website_url: e.target.value },
+                          [studioProduct.id]: {
+                            ...studioDraft,
+                            highlights: e.target.value
+                              .split(",")
+                              .map((s) => s.replace(/^\s+/, "")),
+                          },
                         }))
                       }
-                      placeholder="https://yourbusiness.com"
-                      className="h-9 flex-1 rounded-xl border px-3 font-mono text-xs focus:outline-none"
+                      placeholder="genuine parts, fast repair, honest pricing"
+                      className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
+                      style={{
+                        backgroundColor: ui.surfaceAlt,
+                        borderColor: ui.border,
+                        color: ui.text,
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">
+                      About Your Business (1–2 lines for authentic reviews)
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      value={studioDraft.about_business || ""}
+                      onChange={(e) =>
+                        setProfileDrafts((prev) => ({
+                          ...prev,
+                          [studioProduct.id]: {
+                            ...studioDraft,
+                            about_business: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder="e.g. Laptop, custom PC & CCTV shop known for genuine components, fast service & fair rates."
+                      className="w-full rounded-xl border p-3 text-xs focus:outline-none"
+                      style={{
+                        backgroundColor: ui.surfaceAlt,
+                        borderColor: ui.border,
+                        color: ui.text,
+                      }}
+                    />
+                  </div>
+
+                  {/* BYOK Gemini Key */}
+                  <div
+                    className="rounded-2xl border p-3.5 space-y-2"
+                    style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-bold">
+                        Own Gemini API Key (Optional · Dedicated to Your Shop)
+                      </label>
+                      {studioDraft.has_gemini_key && (
+                        <span
+                          className="inline-flex items-center gap-2 font-mono text-[11px]"
+                          style={{ color: ui.accent }}
+                        >
+                          Saved {studioDraft.gemini_key_hint}
+                          <button
+                            type="button"
+                            onClick={() => handleSaveProfile(studioProduct, false, true)}
+                            className="cursor-pointer text-rose-500 underline"
+                          >
+                            Remove
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="password"
+                      value={geminiDrafts[studioProduct.id] || ""}
+                      onChange={(e) =>
+                        setGeminiDrafts((prev) => ({
+                          ...prev,
+                          [studioProduct.id]: e.target.value,
+                        }))
+                      }
+                      placeholder={
+                        studioDraft.has_gemini_key
+                          ? "Paste new key to replace…"
+                          : "AIzaSy… (free at aistudio.google.com/apikey — or leave blank)"
+                      }
+                      className="h-9.5 w-full rounded-xl border px-3 font-mono text-xs focus:outline-none"
                       style={{
                         backgroundColor: ui.surface,
                         borderColor: ui.border,
                         color: ui.text,
                       }}
                     />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
                     <button
                       type="button"
-                      disabled={
-                        autofillId === studioProduct.id ||
-                        !(studioDraft.website_url || "").trim()
-                      }
-                      onClick={async () => {
-                        setAutofillId(studioProduct.id);
-                        try {
-                          const res = await analyzeWebsiteForReviewAction({
-                            url: studioDraft.website_url || "",
-                            productId: studioProduct.id,
-                            draftGeminiKey: geminiDrafts[studioProduct.id] || undefined,
-                            asAdmin: false,
-                          });
-                          if (res.error || !res.result) {
-                            toast.error(res.error || "Could not read website.");
-                            return;
-                          }
-                          setProfileDrafts((prev) => ({
-                            ...prev,
-                            [studioProduct.id]: {
-                              ...studioDraft,
-                              website_url: res.result!.website_url,
-                              business_name:
-                                res.result!.business_name || studioDraft.business_name,
-                              category: res.result!.category,
-                              highlights: res.result!.highlights,
-                              about_business:
-                                res.result!.about_business || studioDraft.about_business,
-                            },
-                          }));
-                          toast.success("Business details auto-filled from website!");
-                        } finally {
-                          setAutofillId(null);
-                        }
+                      disabled={savingProfileId === studioProduct.id}
+                      onClick={() => handleSaveProfile(studioProduct, false)}
+                      className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-5 text-xs font-semibold"
+                      style={{
+                        backgroundColor: ui.surfaceAlt,
+                        borderColor: ui.borderStrong,
+                        color: ui.text,
                       }}
-                      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-45"
-                      style={{ backgroundColor: ui.accent, color: ui.accentInk }}
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      {autofillId === studioProduct.id ? "Scanning…" : "Auto-Fill"}
+                      Save Only
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={savingProfileId === studioProduct.id}
+                      onClick={() => handleSaveProfile(studioProduct, true)}
+                      className="bento-hero inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-5.5 text-xs font-semibold text-white"
+                    >
+                      Save &amp; Activate on {studioProduct.product_code}
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium">Business / Shop Name *</label>
-                    <input
-                      value={studioDraft.business_name}
-                      onChange={(e) =>
-                        setProfileDrafts((prev) => ({
-                          ...prev,
-                          [studioProduct.id]: { ...studioDraft, business_name: e.target.value },
-                        }))
-                      }
-                      className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
-                      style={{
-                        backgroundColor: ui.surfaceAlt,
-                        borderColor: ui.border,
-                        color: ui.text,
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium">Business Category</label>
-                    <select
-                      value={studioDraft.category}
-                      onChange={(e) => {
-                        const cat = BUSINESS_CATEGORIES.find((c) => c.id === e.target.value);
-                        setProfileDrafts((prev) => ({
-                          ...prev,
-                          [studioProduct.id]: {
-                            ...studioDraft,
-                            category: e.target.value,
-                            highlights: cat ? cat.defaultHighlights : studioDraft.highlights,
-                          },
-                        }));
-                      }}
-                      className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
-                      style={{
-                        backgroundColor: ui.surfaceAlt,
-                        borderColor: ui.border,
-                        color: ui.text,
-                      }}
-                    >
-                      {BUSINESS_CATEGORIES.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                  <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs font-medium">
-                      Direct Google Review URL (opened on 4–5★)
-                    </label>
-                    <input
-                      value={studioDraft.google_review_url || ""}
-                      onChange={(e) =>
-                        setProfileDrafts((prev) => ({
-                          ...prev,
-                          [studioProduct.id]: {
-                            ...studioDraft,
-                            google_review_url: e.target.value,
-                          },
-                        }))
-                      }
-                      placeholder="https://g.page/r/.../review or search.google.com/local/writereview?placeid=..."
-                      className="h-10 w-full rounded-xl border px-3 font-mono text-[11px] focus:outline-none"
-                      style={{
-                        backgroundColor: ui.surfaceAlt,
-                        borderColor: ui.border,
-                        color: ui.text,
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium">Default Language</label>
-                    <select
-                      value={studioDraft.language}
-                      onChange={(e) => {
-                        const lang = e.target.value as ReviewLanguage;
-                        setPreviewLang(lang);
-                        setProfileDrafts((prev) => ({
-                          ...prev,
-                          [studioProduct.id]: { ...studioDraft, language: lang },
-                        }));
-                      }}
-                      className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
-                      style={{
-                        backgroundColor: ui.surfaceAlt,
-                        borderColor: ui.border,
-                        color: ui.text,
-                      }}
-                    >
-                      <option value="english">English</option>
-                      <option value="hinglish">Hinglish</option>
-                      <option value="hindi">Hindi</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium">
-                    Specialties &amp; Highlights (comma-separated chips shown to customers)
-                  </label>
-                  <input
-                    value={studioDraft.highlights.join(", ")}
-                    onChange={(e) =>
-                      setProfileDrafts((prev) => ({
-                        ...prev,
-                        [studioProduct.id]: {
-                          ...studioDraft,
-                          highlights: e.target.value
-                            .split(",")
-                            .map((s) => s.replace(/^\s+/, "")),
-                        },
-                      }))
-                    }
-                    placeholder="e.g. genuine laptop parts, fast service, honest pricing"
-                    className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
-                    style={{
-                      backgroundColor: ui.surfaceAlt,
-                      borderColor: ui.border,
-                      color: ui.text,
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium">
-                    About Your Shop (1–2 lines so AI writes authentic, non-generic reviews)
-                  </label>
-                  <textarea
-                    rows={2}
-                    maxLength={500}
-                    value={studioDraft.about_business || ""}
-                    onChange={(e) =>
-                      setProfileDrafts((prev) => ({
-                        ...prev,
-                        [studioProduct.id]: {
-                          ...studioDraft,
-                          about_business: e.target.value,
-                        },
-                      }))
-                    }
-                    placeholder="e.g. Laptop, custom PC & CCTV store in Ambikapur known for genuine parts, quick repairs & transparent rates."
-                    className="w-full rounded-xl border p-3 text-xs focus:outline-none"
-                    style={{
-                      backgroundColor: ui.surfaceAlt,
-                      borderColor: ui.border,
-                      color: ui.text,
-                    }}
-                  />
-                </div>
-
-                {/* Optional BYOK Gemini API Key */}
-                <div
-                  className="rounded-2xl border p-3.5 space-y-2"
-                  style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-semibold">
-                      Your Own Gemini API Key (Optional · 100% Dedicated to Your Shop)
-                    </label>
-                    {studioDraft.has_gemini_key && (
-                      <span
-                        className="inline-flex items-center gap-2 font-mono text-[11px]"
-                        style={{ color: ui.accent }}
-                      >
-                        Active ({studioDraft.gemini_key_hint || "saved"})
-                        <button
-                          type="button"
-                          onClick={() => handleSaveProfile(studioProduct, false, true)}
-                          className="cursor-pointer text-rose-500 underline"
-                        >
-                          Remove
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                  <input
-                    type="password"
-                    value={geminiDrafts[studioProduct.id] || ""}
-                    onChange={(e) =>
-                      setGeminiDrafts((prev) => ({
-                        ...prev,
-                        [studioProduct.id]: e.target.value,
-                      }))
-                    }
-                    placeholder={
-                      studioDraft.has_gemini_key
-                        ? "Paste new key to replace existing…"
-                        : "AIzaSy… (free at aistudio.google.com/apikey — or leave blank)"
-                    }
-                    className="h-9 w-full rounded-xl border px-3 font-mono text-xs focus:outline-none"
-                    style={{
-                      backgroundColor: ui.surface,
-                      borderColor: ui.border,
-                      color: ui.text,
-                    }}
-                  />
-                  <p className="text-[11px]" style={{ color: ui.muted }}>
-                    Stored encrypted server-side only. Never shared with any other business or browser.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    disabled={savingProfileId === studioProduct.id}
-                    onClick={() => handleSaveProfile(studioProduct, false)}
-                    className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition"
-                    style={{
-                      backgroundColor: ui.surfaceAlt,
-                      borderColor: ui.borderStrong,
-                      color: ui.text,
-                    }}
-                  >
-                    <Save className="h-3.5 w-3.5" /> Save Settings
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={savingProfileId === studioProduct.id}
-                    onClick={() => handleSaveProfile(studioProduct, true)}
-                    className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-5 text-xs font-bold shadow-md transition hover:opacity-95"
-                    style={{ backgroundColor: ui.accent, color: ui.accentInk }}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Save &amp; Activate on {studioProduct.product_code}
-                  </button>
-                </div>
-              </div>
-
-              {/* Right 5 Cols: Live Review Draft Simulator + Rating Breakdown */}
-              <div className="space-y-4 lg:col-span-5">
-                <div
-                  className="rounded-[24px] border p-5 space-y-4"
-                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: ui.muted }}>
-                      Live Customer Draft Preview
-                    </span>
-                    <div
-                      className="inline-flex rounded-lg border p-0.5 text-[10px] font-semibold"
-                      style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
-                    >
-                      {(["english", "hinglish", "hindi"] as ReviewLanguage[]).map((l) => (
-                        <button
-                          key={l}
-                          type="button"
-                          onClick={() => setPreviewLang(l)}
-                          className="cursor-pointer rounded-md px-2 py-0.5 capitalize"
-                          style={{
-                            backgroundColor: previewLang === l ? ui.accent : "transparent",
-                            color: previewLang === l ? ui.accentInk : ui.muted,
-                          }}
-                        >
-                          {l}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
+                {/* Right 5 cols: Live Draft Tester */}
+                <div className="space-y-4 lg:col-span-5">
                   <div
-                    className="rounded-2xl border p-4 space-y-3"
-                    style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                    className="rounded-[24px] border p-5.5 space-y-4"
+                    style={{ backgroundColor: ui.surface, borderColor: ui.border }}
                   >
                     <div className="flex items-center justify-between">
-                      <div>
-                        <div className="font-serif text-base font-semibold">
-                          {studioDraft.business_name || account.displayName}
-                        </div>
-                        <div className="text-[11px]" style={{ color: ui.muted }}>
-                          {getCategoryMeta(studioDraft.category).label}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-0.5 text-[#d9a036]">
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <Star key={n} className="h-3.5 w-3.5" fill="currentColor" />
+                      <span className="text-sm font-bold">Live Review Simulator</span>
+                      <div
+                        className="inline-flex rounded-full border p-0.5 text-[10.5px] font-semibold"
+                        style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                      >
+                        {(["english", "hinglish", "hindi"] as ReviewLanguage[]).map((l) => (
+                          <button
+                            key={l}
+                            type="button"
+                            onClick={() => setPreviewLang(l)}
+                            className="cursor-pointer rounded-full px-2.5 py-1 capitalize"
+                            style={{
+                              backgroundColor: previewLang === l ? ui.accent : "transparent",
+                              color: previewLang === l ? "#ffffff" : ui.muted,
+                            }}
+                          >
+                            {l}
+                          </button>
                         ))}
                       </div>
                     </div>
 
-                    <p className="text-xs leading-relaxed">{sampleReviewText}</p>
+                    <div
+                      className="rounded-2xl border p-4 space-y-3"
+                      style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-bold">
+                            {studioDraft.business_name || account.displayName}
+                          </div>
+                          <div className="text-[11px]" style={{ color: ui.muted }}>
+                            {getCategoryMeta(studioDraft.category).label}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 text-amber-500">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star key={n} className="h-3.5 w-3.5" fill="currentColor" />
+                          ))}
+                        </div>
+                      </div>
 
-                    <div className="flex items-center justify-between pt-1">
+                      <p className="text-xs leading-relaxed">{sampleReviewText}</p>
+
                       <button
                         type="button"
                         onClick={() => setPreviewNonce((n) => n + 1)}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold"
-                        style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                        className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                        style={{ backgroundColor: ui.surface, borderColor: ui.borderStrong }}
                       >
-                        <RefreshCw className="h-3 w-3" /> Test Another Variation
+                        <RefreshCw className="h-3 w-3" /> Generate Another Sample
                       </button>
-                      <span className="text-[10.5px]" style={{ color: ui.muted }}>
-                        {studioDraft.has_gemini_key ? "Gemini AI + Fallback Ready" : "Smart Engine Active"}
-                      </span>
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
 
-                {/* Star Distribution Card */}
-                <div
-                  className="rounded-[24px] border p-5 space-y-3"
-                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold">Rating Breakdown</span>
-                    <span className="text-xs" style={{ color: ui.muted }}>
-                      {highReviews.length} public · {lowReviews.length} private
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    {ratingCounts.map((row) => (
-                      <div key={row.stars} className="flex items-center gap-2.5 text-xs">
-                        <span className="w-8 font-mono font-semibold">{row.stars}★</span>
-                        <div
-                          className="h-2 flex-1 overflow-hidden rounded-full"
-                          style={{ backgroundColor: ui.surfaceAlt }}
-                        >
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${row.pct}%`,
-                              backgroundColor: row.stars >= 4 ? ui.accent : ui.gold,
-                            }}
-                          />
-                        </div>
-                        <span className="w-8 text-right font-mono text-[11px]" style={{ color: ui.muted }}>
-                          {row.count}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+          {/* ============================================================
+           * SECTION 4: FEEDBACK INBOX
+           * ============================================================ */}
+          {section === "inbox" && (
+            <div className="space-y-4 animate-login-enter">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-[26px] font-bold tracking-tight">
+                    Feedback Inbox
+                  </h1>
+                  <p className="mt-0.5 text-sm" style={{ color: ui.muted }}>
+                    1–3★ notes stay private here so you can resolve issues directly with customers.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={exportReviewsCsv}
+                  className="inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-xs font-semibold"
+                  style={{
+                    backgroundColor: ui.surface,
+                    borderColor: ui.borderStrong,
+                    color: ui.text,
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </button>
               </div>
-            </div>
-          </div>
-        )}
 
-        {/* ============================================================
-         * PAGE 3: CUSTOMER FEEDBACK & REVIEWS INBOX
-         * ============================================================ */}
-        {section === "inbox" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="font-serif text-2xl font-semibold tracking-tight">
-                  Customer Reviews &amp; Private Alerts
-                </h1>
-                <p className="mt-0.5 text-xs" style={{ color: ui.muted }}>
-                  1–3★ feedback is captured privately here so you can call or WhatsApp the customer directly.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={exportReviewsCsv}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold"
-                style={{
-                  backgroundColor: ui.surface,
-                  borderColor: ui.border,
-                  color: ui.text,
-                }}
-              >
-                <Download className="h-3.5 w-3.5" /> Export CSV
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {[
                   { id: "all", label: `All (${reviews.length})` },
                   { id: "low", label: `1–3★ Private (${lowReviews.length})` },
@@ -1622,11 +1898,11 @@ export function PortalDashboardClient({
                       onClick={() =>
                         setRatingFilter(f.id as "all" | "low" | "high" | "unresolved")
                       }
-                      className="cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+                      className="cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold transition"
                       style={{
-                        backgroundColor: active ? ui.text : ui.surface,
-                        borderColor: active ? ui.text : ui.border,
-                        color: active ? ui.bg : ui.muted,
+                        backgroundColor: active ? ui.accent : ui.surface,
+                        borderColor: active ? ui.accent : ui.border,
+                        color: active ? "#ffffff" : ui.muted,
                       }}
                     >
                       {f.label}
@@ -1635,297 +1911,279 @@ export function PortalDashboardClient({
                 })}
               </div>
 
-              <div className="relative w-full sm:w-64">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
-                  style={{ color: ui.muted }}
-                />
-                <input
-                  value={inboxQuery}
-                  onChange={(e) => setInboxQuery(e.target.value)}
-                  placeholder="Search name, phone, comment…"
-                  className="h-9 w-full rounded-xl border pr-3 pl-8.5 text-xs focus:outline-none"
+              {filteredReviews.length === 0 ? (
+                <div
+                  className="rounded-[24px] border border-dashed py-16 text-center text-xs"
                   style={{
                     backgroundColor: ui.surface,
-                    borderColor: ui.border,
-                    color: ui.text,
+                    borderColor: ui.borderStrong,
+                    color: ui.muted,
                   }}
-                />
-              </div>
-            </div>
+                >
+                  No matching feedback entries yet.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredReviews.map((r) => {
+                    const prod = products.find((p) => p.id === r.product_id);
+                    const cleanPhone = (r.reviewer_phone || "").replace(/\D/g, "");
+                    const waHref =
+                      cleanPhone.length >= 10
+                        ? `https://wa.me/${cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone}`
+                        : null;
 
-            {filteredReviews.length === 0 ? (
-              <div
-                className="rounded-2xl border border-dashed py-16 text-center text-xs"
-                style={{ borderColor: ui.borderStrong, color: ui.muted }}
-              >
-                No matching reviews found.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredReviews.map((r) => {
-                  const prod = products.find((p) => p.id === r.product_id);
-                  const cleanPhone = (r.reviewer_phone || "").replace(/\D/g, "");
-                  const waHref =
-                    cleanPhone.length >= 10
-                      ? `https://wa.me/${cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone}`
-                      : null;
-
-                  return (
-                    <div
-                      key={r.id}
-                      className="rounded-2xl border p-4 sm:p-5 space-y-2.5"
-                      style={{
-                        backgroundColor: r.rating <= 3 ? ui.goldSoft : ui.surface,
-                        borderColor: r.rating <= 3 ? ui.gold : ui.border,
-                      }}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {prod && (
+                    return (
+                      <div
+                        key={r.id}
+                        className="rounded-[22px] border p-5 space-y-2.5"
+                        style={{
+                          backgroundColor: ui.surface,
+                          borderColor: r.rating <= 3 ? ui.amber : ui.border,
+                        }}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {prod && (
+                              <span
+                                className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold"
+                                style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                              >
+                                {prod.product_code}
+                              </span>
+                            )}
+                            <div className="flex items-center gap-0.5 text-amber-500">
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <Star
+                                  key={n}
+                                  className="h-3.5 w-3.5"
+                                  fill={n <= r.rating ? "currentColor" : "transparent"}
+                                />
+                              ))}
+                            </div>
                             <span
-                              className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                              className="rounded-full px-2.5 py-0.5 text-[10.5px] font-bold"
+                              style={{
+                                backgroundColor:
+                                  r.routed_to === "google" ? ui.accentSoft : ui.amberSoft,
+                                color: r.routed_to === "google" ? ui.accent : ui.amber,
+                              }}
+                            >
+                              {r.routed_to === "google" ? "Google Review" : "Private Owner Alert"}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleResolved(r)}
+                              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full border px-3 text-[11px] font-semibold"
+                              style={{
+                                backgroundColor:
+                                  r.status === "resolved" ? ui.accentSoft : ui.surfaceAlt,
+                                borderColor: r.status === "resolved" ? ui.accent : ui.border,
+                                color: r.status === "resolved" ? ui.accent : ui.text,
+                              }}
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              {r.status === "resolved" ? "Resolved" : "Mark Resolved"}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReview(r)}
+                              className="flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full border text-rose-500"
                               style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
                             >
-                              {prod.product_code}
-                            </span>
-                          )}
-                          <div className="flex items-center gap-0.5 text-[#d9a036]">
-                            {[1, 2, 3, 4, 5].map((n) => (
-                              <Star
-                                key={n}
-                                className="h-3.5 w-3.5"
-                                fill={n <= r.rating ? "currentColor" : "transparent"}
-                                strokeWidth={1.6}
-                              />
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {r.tags?.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {r.tags.map((t) => (
+                              <span
+                                key={t}
+                                className="rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium"
+                                style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                              >
+                                {t}
+                              </span>
                             ))}
                           </div>
-                          <span
-                            className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-                            style={{
-                              backgroundColor:
-                                r.routed_to === "google" ? ui.accentSoft : ui.surface,
-                              color: r.routed_to === "google" ? ui.accent : ui.gold,
-                            }}
-                          >
-                            {r.routed_to === "google" ? "Posted to Google" : "Private Owner Alert"}
-                          </span>
-                        </div>
+                        )}
 
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleResolved(r)}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold"
-                            style={{
-                              backgroundColor:
-                                r.status === "resolved" ? ui.accentSoft : ui.surface,
-                              borderColor: r.status === "resolved" ? ui.accent : ui.border,
-                              color: r.status === "resolved" ? ui.accent : ui.text,
-                            }}
-                          >
-                            <CheckCircle2 className="h-3 w-3" />
-                            {r.status === "resolved" ? "Resolved" : "Mark Resolved"}
-                          </button>
+                        {r.review_text && (
+                          <p className="text-xs leading-relaxed">{r.review_text}</p>
+                        )}
 
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteReview(r)}
-                            title="Delete entry"
-                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border text-rose-500"
-                            style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {r.tags?.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {r.tags.map((t) => (
-                            <span
-                              key={t}
-                              className="rounded-md border px-2 py-0.5 text-[10.5px] font-medium"
-                              style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-                            >
-                              {t}
+                        <div
+                          className="flex flex-wrap items-center gap-3 pt-1 text-[11px]"
+                          style={{ color: ui.muted }}
+                        >
+                          {r.reviewer_name && (
+                            <span className="font-bold" style={{ color: ui.text }}>
+                              {r.reviewer_name}
                             </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {r.review_text && (
-                        <p className="text-xs leading-relaxed">{r.review_text}</p>
-                      )}
-
-                      <div
-                        className="flex flex-wrap items-center gap-3 pt-1 text-[11px]"
-                        style={{ color: ui.muted }}
-                      >
-                        {r.reviewer_name && (
-                          <span className="font-semibold" style={{ color: ui.text }}>
-                            {r.reviewer_name}
+                          )}
+                          {r.reviewer_phone && (
+                            <a
+                              href={`tel:${r.reviewer_phone}`}
+                              className="inline-flex items-center gap-1 font-semibold hover:underline"
+                              style={{ color: ui.accent }}
+                            >
+                              <Phone className="h-3 w-3" /> {r.reviewer_phone}
+                            </a>
+                          )}
+                          {waHref && (
+                            <a
+                              href={waHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold hover:underline"
+                              style={{ color: ui.accent }}
+                            >
+                              WhatsApp Reply →
+                            </a>
+                          )}
+                          <span>
+                            {new Date(r.created_at).toLocaleString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })}
                           </span>
-                        )}
-                        {r.reviewer_phone && (
-                          <a
-                            href={`tel:${r.reviewer_phone}`}
-                            className="inline-flex items-center gap-1 font-semibold hover:underline"
-                            style={{ color: ui.accent }}
-                          >
-                            <Phone className="h-3 w-3" /> Call {r.reviewer_phone}
-                          </a>
-                        )}
-                        {waHref && (
-                          <a
-                            href={waHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-semibold hover:underline"
-                            style={{ color: ui.accent }}
-                          >
-                            WhatsApp Customer →
-                          </a>
-                        )}
-                        <span>
-                          {new Date(r.created_at).toLocaleString("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
-                        </span>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ============================================================
-         * PAGE 4: OWN ACCOUNT & PASSWORD CONTROL
-         * ============================================================ */}
-        {section === "account" && (
-          <div className="max-w-xl space-y-4">
-            <div>
-              <h1 className="font-serif text-2xl font-semibold tracking-tight">
-                Account &amp; Security
-              </h1>
-              <p className="mt-0.5 text-xs" style={{ color: ui.muted }}>
-                Update your business display name or change your portal login password anytime.
-              </p>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+          )}
 
-            <form
-              onSubmit={handleSaveAccount}
-              className="space-y-4 rounded-[24px] border p-6"
-              style={{ backgroundColor: ui.surface, borderColor: ui.border }}
-            >
+          {/* ============================================================
+           * SECTION 5: ACCOUNT & PASSWORD CONTROL
+           * ============================================================ */}
+          {section === "account" && (
+            <div className="max-w-xl space-y-4 animate-login-enter">
               <div>
-                <label className="mb-1 block text-xs font-medium" style={{ color: ui.muted }}>
-                  Login ID / Username (permanent)
-                </label>
-                <input
-                  disabled
-                  value={account.loginId}
-                  className="h-10 w-full rounded-xl border px-3 font-mono text-xs opacity-70"
-                  style={{
-                    backgroundColor: ui.surfaceAlt,
-                    borderColor: ui.border,
-                    color: ui.text,
-                  }}
-                />
+                <h1 className="text-[26px] font-bold tracking-tight">
+                  Account &amp; Security
+                </h1>
+                <p className="mt-0.5 text-sm" style={{ color: ui.muted }}>
+                  Update your business display name or change your portal login password.
+                </p>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium">
-                  Business Display Name
-                </label>
-                <input
-                  required
-                  value={acctName}
-                  onChange={(e) => setAcctName(e.target.value)}
-                  className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
-                  style={{
-                    backgroundColor: ui.surfaceAlt,
-                    borderColor: ui.border,
-                    color: ui.text,
-                  }}
-                />
-              </div>
+              <form
+                onSubmit={handleSaveAccount}
+                className="space-y-4 rounded-[24px] border p-6"
+                style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+              >
+                <div>
+                  <label className="mb-1 block text-xs font-semibold" style={{ color: ui.muted }}>
+                    Login ID / Username
+                  </label>
+                  <input
+                    disabled
+                    value={account.loginId}
+                    className="h-10 w-full rounded-xl border px-3 font-mono text-xs opacity-70"
+                    style={{
+                      backgroundColor: ui.surfaceAlt,
+                      borderColor: ui.border,
+                      color: ui.text,
+                    }}
+                  />
+                </div>
 
-              <div className="border-t pt-4 space-y-3" style={{ borderColor: ui.border }}>
-                <div className="text-xs font-semibold">Change Password (Optional)</div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    Business Display Name
+                  </label>
+                  <input
+                    required
+                    value={acctName}
+                    onChange={(e) => setAcctName(e.target.value)}
+                    className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
+                    style={{
+                      backgroundColor: ui.surfaceAlt,
+                      borderColor: ui.border,
+                      color: ui.text,
+                    }}
+                  />
+                </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px]" style={{ color: ui.muted }}>
-                      Current Password
-                    </label>
-                    <input
-                      type={showPass ? "text" : "password"}
-                      value={currPass}
-                      onChange={(e) => setCurrPass(e.target.value)}
-                      placeholder="Enter current password"
-                      className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
-                      style={{
-                        backgroundColor: ui.surfaceAlt,
-                        borderColor: ui.border,
-                        color: ui.text,
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px]" style={{ color: ui.muted }}>
-                      New Password
-                    </label>
-                    <div className="relative">
+                <div className="border-t pt-4 space-y-3" style={{ borderColor: ui.border }}>
+                  <div className="text-xs font-bold">Change Password (Optional)</div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px]" style={{ color: ui.muted }}>
+                        Current Password
+                      </label>
                       <input
                         type={showPass ? "text" : "password"}
-                        value={newPass}
-                        onChange={(e) => setNewPass(e.target.value)}
-                        placeholder="Min 4 characters"
-                        className="h-10 w-full rounded-xl border pr-9 pl-3 text-xs focus:outline-none"
+                        value={currPass}
+                        onChange={(e) => setCurrPass(e.target.value)}
+                        placeholder="Current password"
+                        className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
                         style={{
                           backgroundColor: ui.surfaceAlt,
                           borderColor: ui.border,
                           color: ui.text,
                         }}
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPass((v) => !v)}
-                        className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer opacity-70 hover:opacity-100"
-                      >
-                        {showPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      </button>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px]" style={{ color: ui.muted }}>
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showPass ? "text" : "password"}
+                          value={newPass}
+                          onChange={(e) => setNewPass(e.target.value)}
+                          placeholder="Min 4 characters"
+                          className="h-10 w-full rounded-xl border pr-9 pl-3 text-xs focus:outline-none"
+                          style={{
+                            backgroundColor: ui.surfaceAlt,
+                            borderColor: ui.border,
+                            color: ui.text,
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPass((v) => !v)}
+                          className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer opacity-70"
+                        >
+                          {showPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between pt-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: ui.muted }}>
-                  <ShieldCheck className="h-3.5 w-3.5" style={{ color: ui.accent }} />
-                  Hardware NFC/QR IDs remain safely locked
-                </span>
-                <button
-                  type="submit"
-                  disabled={savingAcct}
-                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-5 text-xs font-bold shadow-sm transition hover:opacity-95 disabled:opacity-50"
-                  style={{ backgroundColor: ui.accent, color: ui.accentInk }}
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {savingAcct ? "Saving…" : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-      </main>
+                <div className="flex items-center justify-between pt-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: ui.muted }}>
+                    <ShieldCheck className="h-4 w-4" style={{ color: ui.accent }} />
+                    NFC &amp; QR hardware IDs remain locked
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={savingAcct}
+                    className="bento-hero inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-5.5 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingAcct ? "Saving…" : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
