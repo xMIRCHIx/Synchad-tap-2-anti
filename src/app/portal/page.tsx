@@ -72,6 +72,8 @@ export default async function PortalPage() {
           highlights: (pr.highlights ?? []) as string[],
           language: pr.language as ReviewLanguage,
           google_review_url: (pr.google_review_url ?? null) as string | null,
+          website_url: (pr.website_url ?? null) as string | null,
+          about_business: (pr.about_business ?? null) as string | null,
           has_gemini_key: Boolean(rawKey),
           gemini_key_hint: rawKey ? `••••${rawKey.slice(-4)}` : null,
         };

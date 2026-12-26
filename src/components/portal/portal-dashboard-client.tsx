@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   CheckCircle2,
   ExternalLink,
+  Globe,
   Link2,
   Lock,
   LogOut,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  analyzeWebsiteForReviewAction,
   portalLogoutAction,
   portalSaveReviewProfileAction,
   portalToggleReviewStatusAction,
@@ -45,6 +47,8 @@ interface PortalReviewProfile {
   highlights: string[];
   language: ReviewLanguage;
   google_review_url: string | null;
+  website_url?: string | null;
+  about_business?: string | null;
   has_gemini_key?: boolean;
   gemini_key_hint?: string | null;
 }
@@ -107,6 +111,7 @@ export function PortalDashboardClient({
     return map;
   });
   const [savingProfileId, setSavingProfileId] = React.useState<string | null>(null);
+  const [autofillId, setAutofillId] = React.useState<string | null>(null);
   const [geminiDrafts, setGeminiDrafts] = React.useState<Record<string, string>>({});
 
   const totalScans = products.reduce((s, p) => s + Number(p.qr_scan_count || 0), 0);
@@ -155,6 +160,8 @@ export function PortalDashboardClient({
         highlights: draft.highlights.map((s) => s.trim()).filter(Boolean),
         language: draft.language,
         google_review_url: draft.google_review_url || "",
+        website_url: draft.website_url || "",
+        about_business: draft.about_business || "",
         gemini_api_key: geminiDrafts[product.id] || undefined,
         clear_gemini_key: clearKey,
       });
@@ -374,6 +381,67 @@ export function PortalDashboardClient({
 
                     {isOpen && draft && (
                       <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
+                        <div className="rounded-lg border border-teal-400/20 bg-teal-500/[0.06] p-3 space-y-2">
+                          <label className="flex items-center gap-1.5 text-[11px] font-medium text-teal-200">
+                            <Globe className="h-3.5 w-3.5" />
+                            Business Website URL (Optional · Auto-Fill Profile)
+                          </label>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <input
+                              value={draft.website_url || ""}
+                              onChange={(e) =>
+                                setProfileDrafts((prev) => ({
+                                  ...prev,
+                                  [p.id]: { ...draft, website_url: e.target.value },
+                                }))
+                              }
+                              placeholder="https://yourshop.com"
+                              className="h-9 flex-1 rounded-lg border border-white/15 bg-black/35 px-3 font-mono text-[11px] text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={autofillId === p.id || !(draft.website_url || "").trim()}
+                              onClick={async () => {
+                                setAutofillId(p.id);
+                                try {
+                                  const res = await analyzeWebsiteForReviewAction({
+                                    url: draft.website_url || "",
+                                    productId: p.id,
+                                    draftGeminiKey: geminiDrafts[p.id] || undefined,
+                                    asAdmin: false,
+                                  });
+                                  if (res.error || !res.result) {
+                                    toast.error(res.error || "Could not read website.");
+                                    return;
+                                  }
+                                  setProfileDrafts((prev) => ({
+                                    ...prev,
+                                    [p.id]: {
+                                      ...draft,
+                                      website_url: res.result!.website_url,
+                                      business_name: res.result!.business_name || draft.business_name,
+                                      category: res.result!.category,
+                                      highlights: res.result!.highlights,
+                                      about_business: res.result!.about_business || draft.about_business,
+                                    },
+                                  }));
+                                  toast.success(
+                                    res.result.source === "gemini"
+                                      ? "Auto-filled using AI from your website!"
+                                      : "Auto-filled from your website metadata!"
+                                  );
+                                } finally {
+                                  setAutofillId(null);
+                                }
+                              }}
+                              className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-teal-400/35 bg-teal-500/20 px-3 text-[11px] font-semibold text-teal-200 hover:bg-teal-500/30 disabled:opacity-50"
+                            >
+                              <Sparkles className="h-3.5 w-3.5" />
+                              {autofillId === p.id ? "Reading…" : "Auto-Fill"}
+                            </button>
+                          </div>
+                        </div>
+
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
                             <label className="mb-1 block text-[11px] text-slate-400">Business Name</label>
@@ -467,6 +535,25 @@ export function PortalDashboardClient({
                             }
                             placeholder="delicious coffee, fast service, polite staff, clean ambience"
                             className="h-9 w-full rounded-lg border border-white/15 bg-black/35 px-3 text-xs text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-400">
+                            About Your Business (1–2 lines — helps AI write super genuine reviews!)
+                          </label>
+                          <textarea
+                            rows={2}
+                            maxLength={500}
+                            value={draft.about_business || ""}
+                            onChange={(e) =>
+                              setProfileDrafts((prev) => ({
+                                ...prev,
+                                [p.id]: { ...draft, about_business: e.target.value },
+                              }))
+                            }
+                            placeholder="e.g. Wedding & portrait photo studio known for natural lighting, creative edits & fast delivery."
+                            className="w-full rounded-lg border border-white/15 bg-black/35 p-2.5 text-xs text-white placeholder:text-slate-500"
                           />
                         </div>
 

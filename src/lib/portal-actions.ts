@@ -15,6 +15,7 @@ import {
 } from "@/lib/portal-auth";
 import { sanitizeRedirectUrl } from "@/lib/validators";
 import { generateSmartReview, getCategoryMeta, type ReviewLanguage } from "@/lib/review-generator";
+import { analyzeBusinessWebsite } from "@/lib/website-autofill";
 
 /* ============================================================
  * PORTAL LOGIN / LOGOUT
@@ -150,6 +151,8 @@ export async function portalSaveReviewProfileAction(
     highlights: string[];
     language: ReviewLanguage;
     google_review_url?: string;
+    website_url?: string;
+    about_business?: string;
     gemini_api_key?: string;
     clear_gemini_key?: boolean;
   }
@@ -169,6 +172,14 @@ export async function portalSaveReviewProfileAction(
     if (!safeGoogleUrl) return { error: "Enter a valid Google Review URL." };
   }
 
+  const websiteRaw = (input.website_url || "").trim();
+  let safeWebsiteUrl: string | null = null;
+  if (websiteRaw) {
+    const normalized = /^https?:\/\//i.test(websiteRaw) ? websiteRaw : `https://${websiteRaw}`;
+    safeWebsiteUrl = sanitizeRedirectUrl(normalized);
+    if (!safeWebsiteUrl) return { error: "Enter a valid Website URL." };
+  }
+
   const cleanHighlights = (input.highlights || [])
     .map((h) => h.trim())
     .filter(Boolean)
@@ -182,6 +193,8 @@ export async function portalSaveReviewProfileAction(
     highlights: cleanHighlights,
     language: input.language,
     google_review_url: safeGoogleUrl,
+    website_url: safeWebsiteUrl,
+    about_business: (input.about_business || "").trim().slice(0, 500) || null,
   };
   if (input.clear_gemini_key) {
     upsertPayload.gemini_api_key = null;
@@ -192,10 +205,17 @@ export async function portalSaveReviewProfileAction(
   const { data: saved, error } = await supabase
     .from("review_profiles")
     .upsert(upsertPayload, { onConflict: "product_id" })
-    .select("product_id, enabled, business_name, category, highlights, language, google_review_url, gemini_api_key")
+    .select(
+      "product_id, enabled, business_name, category, highlights, language, google_review_url, website_url, about_business, gemini_api_key"
+    )
     .single();
 
-  if (error) return { error: error.message };
+  if (error) {
+    if (error.message.includes("website_url") || error.message.includes("about_business")) {
+      return { error: "Database update needed: run supabase/migrations/0008_review_website_about.sql in Supabase SQL Editor." };
+    }
+    return { error: error.message };
+  }
   revalidatePath("/portal");
   revalidatePath("/portal-admin");
   revalidatePath(`/r/${product.qr_short_code}`);
@@ -384,6 +404,8 @@ export async function adminSaveReviewProfileAction(
     highlights: string[];
     language: ReviewLanguage;
     google_review_url?: string;
+    website_url?: string;
+    about_business?: string;
     gemini_api_key?: string;
     clear_gemini_key?: boolean;
   }
@@ -402,6 +424,14 @@ export async function adminSaveReviewProfileAction(
     if (!safeGoogleUrl) return { error: "Enter a valid Google Review URL." };
   }
 
+  const websiteRaw = (input.website_url || "").trim();
+  let safeWebsiteUrl: string | null = null;
+  if (websiteRaw) {
+    const normalized = /^https?:\/\//i.test(websiteRaw) ? websiteRaw : `https://${websiteRaw}`;
+    safeWebsiteUrl = sanitizeRedirectUrl(normalized);
+    if (!safeWebsiteUrl) return { error: "Enter a valid Website URL." };
+  }
+
   const upsertPayload: Record<string, unknown> = {
     product_id: productId,
     enabled: Boolean(input.enabled),
@@ -410,6 +440,8 @@ export async function adminSaveReviewProfileAction(
     highlights: (input.highlights || []).map((h) => h.trim()).filter(Boolean).slice(0, 8),
     language: input.language,
     google_review_url: safeGoogleUrl,
+    website_url: safeWebsiteUrl,
+    about_business: (input.about_business || "").trim().slice(0, 500) || null,
   };
   if (input.clear_gemini_key) {
     upsertPayload.gemini_api_key = null;
@@ -420,10 +452,17 @@ export async function adminSaveReviewProfileAction(
   const { data, error } = await supabase
     .from("review_profiles")
     .upsert(upsertPayload, { onConflict: "product_id" })
-    .select("product_id, enabled, business_name, category, highlights, language, google_review_url, gemini_api_key")
+    .select(
+      "product_id, enabled, business_name, category, highlights, language, google_review_url, website_url, about_business, gemini_api_key"
+    )
     .single();
 
-  if (error) return { error: error.message };
+  if (error) {
+    if (error.message.includes("website_url") || error.message.includes("about_business")) {
+      return { error: "Database update needed: run supabase/migrations/0008_review_website_about.sql in Supabase SQL Editor." };
+    }
+    return { error: error.message };
+  }
   revalidatePath("/portal-admin");
   revalidatePath("/portal");
   const rawKey = typeof data?.gemini_api_key === "string" ? data.gemini_api_key : "";
@@ -436,10 +475,47 @@ export async function adminSaveReviewProfileAction(
       highlights: (data.highlights ?? []) as string[],
       language: data.language as ReviewLanguage,
       google_review_url: (data.google_review_url ?? null) as string | null,
+      website_url: (data.website_url ?? null) as string | null,
+      about_business: (data.about_business ?? null) as string | null,
       has_gemini_key: Boolean(rawKey),
       gemini_key_hint: rawKey ? `••••${rawKey.slice(-4)}` : null,
     },
   };
+}
+
+/**
+ * Auth-gated server action to inspect a client's normal website URL (SSRF-safe)
+ * and auto-fill business name, category, highlights & short description.
+ */
+export async function analyzeWebsiteForReviewAction(input: {
+  url: string;
+  productId: string;
+  draftGeminiKey?: string;
+  asAdmin?: boolean;
+}) {
+  const supabase = createSupabaseAdminClient();
+  if (input.asAdmin) {
+    await requireAdmin();
+  } else {
+    const check = await assertPortalOwnsProduct(input.productId);
+    if ("error" in check) return { error: check.error };
+  }
+
+  let apiKey = (input.draftGeminiKey || "").trim();
+  if (!apiKey) {
+    const { data: existing } = await supabase
+      .from("review_profiles")
+      .select("gemini_api_key")
+      .eq("product_id", input.productId)
+      .maybeSingle();
+    if (typeof existing?.gemini_api_key === "string" && existing.gemini_api_key.trim()) {
+      apiKey = existing.gemini_api_key.trim();
+    } else if (process.env.GEMINI_API_KEY?.trim()) {
+      apiKey = process.env.GEMINI_API_KEY.trim();
+    }
+  }
+
+  return analyzeBusinessWebsite(input.url, apiKey || undefined);
 }
 
 /**
@@ -457,12 +533,14 @@ export async function generateBusinessAiReviewAction(input: {
   const supabase = createSupabaseAdminClient();
   const { data: profile } = await supabase
     .from("review_profiles")
-    .select("business_name, category, highlights, gemini_api_key")
+    .select("business_name, category, highlights, about_business, gemini_api_key")
     .eq("product_id", input.productId)
     .maybeSingle();
 
   const businessName = profile?.business_name || "this business";
   const category = profile?.category || "general";
+  const aboutBusiness =
+    typeof profile?.about_business === "string" ? profile.about_business.trim() : "";
   const chosenTags =
     input.selectedTags.length > 0
       ? input.selectedTags.slice(0, 4)
@@ -501,6 +579,7 @@ export async function generateBusinessAiReviewAction(input: {
 
   const prompt = [
     `Write ONE short, authentic, completely unique Google Review (2 to 3 sentences, max 55 words) for "${businessName}" (business type: ${categoryLabel}).`,
+    aboutBusiness ? `Specific facts about this business: ${aboutBusiness}` : "",
     `Rating: ${input.rating} out of 5 stars.`,
     chosenTags.length > 0 ? `Mention naturally: ${chosenTags.join(", ")}.` : "",
     `Keep the review 100% focused on this exact business type and its real products/services — NEVER mention food, cafes, or unrelated industries.`,

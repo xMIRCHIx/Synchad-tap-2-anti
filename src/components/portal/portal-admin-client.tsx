@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  Globe,
   KeyRound,
   MessageSquareWarning,
   Plus,
@@ -16,7 +17,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button, Card, Input, Label, Select, Switch } from "@/components/ui/primitives";
+import { Button, Card, Input, Label, Select, Switch, Textarea } from "@/components/ui/primitives";
 import {
   adminActivateReviewHelperOnCardAction,
   adminCreatePortalAccountAction,
@@ -26,6 +27,7 @@ import {
   adminSaveReviewProfileAction,
   adminTogglePortalAccountAction,
   adminToggleReviewStatusAction,
+  analyzeWebsiteForReviewAction,
 } from "@/lib/portal-actions";
 import { BUSINESS_CATEGORIES, type ReviewLanguage } from "@/lib/review-generator";
 import { cn } from "@/lib/utils";
@@ -67,6 +69,8 @@ interface ReviewProfileRow {
   highlights: string[];
   language: ReviewLanguage;
   google_review_url: string | null;
+  website_url?: string | null;
+  about_business?: string | null;
   has_gemini_key?: boolean;
   gemini_key_hint?: string | null;
 }
@@ -137,8 +141,11 @@ export function PortalAdminClient({
   );
   const [profLanguage, setProfLanguage] = React.useState<ReviewLanguage>("english");
   const [profGoogleUrl, setProfGoogleUrl] = React.useState("");
+  const [profWebsiteUrl, setProfWebsiteUrl] = React.useState("");
+  const [profAbout, setProfAbout] = React.useState("");
   const [profGeminiKey, setProfGeminiKey] = React.useState("");
   const [profSaving, setProfSaving] = React.useState(false);
+  const [autofilling, setAutofilling] = React.useState(false);
 
   const activeProfile = profiles.find((pr) => pr.product_id === editProdId) ?? null;
 
@@ -151,6 +158,8 @@ export function PortalAdminClient({
       setProfHighlights((existing.highlights || []).join(", "));
       setProfLanguage(existing.language);
       setProfGoogleUrl(existing.google_review_url || "");
+      setProfWebsiteUrl(existing.website_url || "");
+      setProfAbout(existing.about_business || "");
       setProfGeminiKey("");
     } else {
       const cust = customers.find((c) => c.id === selectedProd.customer_id);
@@ -163,6 +172,8 @@ export function PortalAdminClient({
           ? selectedProd.destination_url
           : ""
       );
+      setProfWebsiteUrl("");
+      setProfAbout("");
       setProfGeminiKey("");
     }
   }, [editProdId, selectedProd, profiles, customers]);
@@ -264,6 +275,8 @@ export function PortalAdminClient({
         highlights: profHighlights.split(",").map((s) => s.trim()).filter(Boolean),
         language: profLanguage,
         google_review_url: profGoogleUrl,
+        website_url: profWebsiteUrl,
+        about_business: profAbout,
         gemini_api_key: profGeminiKey || undefined,
         clear_gemini_key: clearKey,
       });
@@ -724,6 +737,59 @@ export function PortalAdminClient({
 
           {selectedProd && (
             <>
+              <div className="rounded-xl border border-accent/25 bg-accent-soft/40 p-3.5 space-y-2">
+                <Label className="mb-0 flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5 text-accent" />
+                  Business Website URL (Optional · Auto-Fill Profile)
+                </Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={profWebsiteUrl}
+                    onChange={(e) => setProfWebsiteUrl(e.target.value)}
+                    placeholder="https://clientkashop.com"
+                    className="font-mono text-xs flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={autofilling}
+                    disabled={!profWebsiteUrl.trim()}
+                    onClick={async () => {
+                      setAutofilling(true);
+                      try {
+                        const res = await analyzeWebsiteForReviewAction({
+                          url: profWebsiteUrl,
+                          productId: selectedProd.id,
+                          draftGeminiKey: profGeminiKey || undefined,
+                          asAdmin: true,
+                        });
+                        if (res.error || !res.result) {
+                          toast.error(res.error || "Could not read website.");
+                          return;
+                        }
+                        setProfWebsiteUrl(res.result.website_url);
+                        if (res.result.business_name) setProfBusinessName(res.result.business_name);
+                        setProfCategory(res.result.category);
+                        setProfHighlights(res.result.highlights.join(", "));
+                        if (res.result.about_business) setProfAbout(res.result.about_business);
+                        toast.success(
+                          res.result.source === "gemini"
+                            ? "Auto-filled using AI from website!"
+                            : "Auto-filled from website metadata!"
+                        );
+                      } finally {
+                        setAutofilling(false);
+                      }
+                    }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" /> Auto-Fill from Website
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted">
+                  Reads the shop&apos;s normal website to auto-detect category, keywords &amp; short description. (Google Maps/Review links block scraping — paste them below instead.)
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label>Business Name</Label>
@@ -786,6 +852,17 @@ export function PortalAdminClient({
                 <p className="mt-1 text-[11px] text-muted">
                   Picking a category auto-fills matching keywords. Add exact products/services so reviews stay strictly around this business only!
                 </p>
+              </div>
+
+              <div>
+                <Label>About This Business (1–2 lines · makes AI reviews super genuine)</Label>
+                <Textarea
+                  rows={2}
+                  value={profAbout}
+                  onChange={(e) => setProfAbout(e.target.value)}
+                  placeholder="e.g. Men's & bridal clothing showroom in Raipur known for pure cotton shirts, custom sherwani fitting & fair prices."
+                  maxLength={500}
+                />
               </div>
 
               <div className="rounded-xl border border-border bg-surface-muted/35 p-3.5 space-y-2">
