@@ -57,7 +57,7 @@ export default function PortalLoginPage() {
         >
           <div>
             <label htmlFor="portal-id" className="mb-1.5 block text-xs font-medium text-slate-300">
-              Card / Account ID
+              Username / Card ID / Email
             </label>
             <div className="relative">
               <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -67,7 +67,7 @@ export default function PortalLoginPage() {
                 autoComplete="username"
                 value={loginId}
                 onChange={(e) => setLoginId(e.target.value)}
-                placeholder="e.g. ts-0001 or yourshop"
+                placeholder="e.g. ts-0002, royal_chai, or name@synchad.com"
                 className="h-11 w-full rounded-xl border border-white/15 bg-black/30 pr-3 pl-9 font-mono text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
               />
             </div>

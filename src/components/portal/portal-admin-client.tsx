@@ -236,6 +236,7 @@ export function PortalAdminClient({
       return;
     }
     setAccounts((prev) => prev.filter((a) => a.id !== acc.id));
+    setLastCreds((prev) => (prev && prev.loginId === acc.login_id ? null : prev));
     toast.success("Portal login deleted");
   }
 
@@ -480,12 +481,12 @@ export function PortalAdminClient({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <Label>Login ID *</Label>
+                  <Label>Login ID / Username / Email *</Label>
                   <Input
                     required
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
-                    placeholder="ts-0001 or royal-chai"
+                    placeholder="ts-0002, royal_chai, or name@synchad.com"
                     className="font-mono text-xs"
                   />
                 </div>
