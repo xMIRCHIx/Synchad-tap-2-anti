@@ -877,32 +877,57 @@ export function HubsClient({
         <div className="xl:col-span-5">
           <div className="xl:sticky xl:top-20 space-y-3">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <Smartphone className="h-4 w-4 text-accent" /> Live Phone Preview
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
+                <span className="relative flex h-2 w-2 items-center justify-center">
+                  <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-accent" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
+                </span>
+                <Smartphone className="h-4 w-4 text-accent" /> Live Customer Preview
               </span>
-              <span className="font-mono text-[11px] text-muted">/h/{effectiveSlug}</span>
+              <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-[11px] text-muted">
+                /h/{effectiveSlug}
+              </span>
             </div>
 
-            {/* Realistic Sleek Phone Frame */}
-            <div className="mx-auto w-full max-w-[360px] rounded-[42px] border-[8px] border-slate-900 bg-slate-900 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.45)] dark:border-slate-700/80">
-              {/* Notch */}
-              <div className="mx-auto flex h-6 w-28 items-center justify-center rounded-b-2xl bg-slate-900 dark:bg-slate-800">
-                <div className="h-1.5 w-12 rounded-full bg-slate-700" />
-              </div>
-              <div className="h-[620px] overflow-y-auto rounded-[32px]">
-                <HubView
-                  preview
-                  hub={{
-                    title: title || "Royal Chai Cafe",
-                    subtitle: subtitle || "Raipur · Open 9 AM – 11 PM",
-                    badge_text: badgeText,
-                    logo_url: logoUrl || null,
-                    theme,
-                    layout_style: layoutStyle,
-                    links,
-                    footer_text: footerText,
-                  }}
-                />
+            {/* Ambient Stage Showcase Frame */}
+            <div className="relative overflow-hidden rounded-[34px] border border-border bg-surface-muted/55 p-5 shadow-inner">
+              {/* Soft moving stage lights behind the phone */}
+              <div
+                aria-hidden="true"
+                className="animate-aurora-a pointer-events-none absolute -top-16 -left-12 h-56 w-56 rounded-full opacity-70"
+                style={{
+                  background: "radial-gradient(circle, var(--ambient-1) 0%, transparent 70%)",
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="animate-aurora-b pointer-events-none absolute -right-12 -bottom-16 h-60 w-60 rounded-full opacity-80"
+                style={{
+                  background: "radial-gradient(circle, var(--ambient-2) 0%, transparent 70%)",
+                }}
+              />
+
+              {/* Titanium Bezel Phone */}
+              <div className="relative mx-auto w-full max-w-[348px] rounded-[46px] border-[7px] border-[#1c1d22] bg-[#121317] p-[3px] shadow-[0_30px_70px_-18px_rgba(0,0,0,0.52),0_0_0_1px_rgba(255,255,255,0.12)_inset]">
+                {/* Dynamic Island */}
+                <div className="pointer-events-none absolute top-3.5 left-1/2 z-30 flex h-5 w-24 -translate-x-1/2 items-center justify-end rounded-full bg-black px-2.5 shadow-md">
+                  <span className="h-2 w-2 rounded-full bg-[#1a2c38] ring-1 ring-white/10" />
+                </div>
+                <div className="h-[624px] overflow-y-auto rounded-[37px]">
+                  <HubView
+                    preview
+                    hub={{
+                      title: title || "Royal Chai Cafe",
+                      subtitle: subtitle || "Raipur · Open 9 AM – 11 PM",
+                      badge_text: badgeText,
+                      logo_url: logoUrl || null,
+                      theme,
+                      layout_style: layoutStyle,
+                      links,
+                      footer_text: footerText,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>

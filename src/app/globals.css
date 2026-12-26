@@ -25,122 +25,124 @@
 }
 
 /* ============================================================
- * WARM CREAM & BOTANICAL SAGE — Calm, Polite Studio Palette
+ * SILK CHAMPAGNE & BOTANICAL EMERALD — Boutique Luxury Light
  * ============================================================ */
 :root {
-  --background: #f5f0e6;
-  --foreground: #2a2520;
-  --surface: #fffdf8;
-  --surface-muted: #ede6d8;
-  --border: #e3dacb;
-  --border-strong: #cfc2ac;
-  --muted: #6f665b;
-  --accent: #4a6b5d;
-  --accent-hover: #3d5a4e;
-  --accent-soft: #e9f0ea;
-  --accent-ink: #faf8f4;
-  --nfc: #4b6584;
-  --nfc-soft: #ebf0f5;
-  --qr: #4a6b5d;
-  --qr-soft: #e9f0ea;
-  --shadow-card: 0 1px 3px rgba(42, 37, 32, 0.05), 0 0 0 1px rgba(42, 37, 32, 0.02);
-  --shadow-card-hover: 0 12px 30px -14px rgba(42, 37, 32, 0.16), 0 3px 8px -3px rgba(42, 37, 32, 0.06);
-  --ambient-1: rgba(74, 107, 93, 0.08);
-  --ambient-2: rgba(181, 137, 82, 0.09);
+  --background: #f6f2ea;
+  --foreground: #1b1815;
+  --surface: #fffdfa;
+  --surface-muted: #efe9dd;
+  --border: #e3dbcd;
+  --border-strong: #cbbfa9;
+  --muted: #685f54;
+  --accent: #2c5e4f;
+  --accent-hover: #21493d;
+  --accent-soft: #e6f0ec;
+  --accent-ink: #fdfbf7;
+  --nfc: #35587a;
+  --nfc-soft: #e8eef5;
+  --qr: #2c5e4f;
+  --qr-soft: #e6f0ec;
+  --shadow-card: 0 1px 2px rgba(27, 24, 21, 0.05), 0 8px 24px -16px rgba(27, 24, 21, 0.08);
+  --shadow-card-hover: 0 16px 36px -16px rgba(27, 24, 21, 0.18), 0 3px 10px -3px rgba(27, 24, 21, 0.07);
+  --ambient-1: rgba(44, 94, 79, 0.09);
+  --ambient-2: rgba(190, 142, 68, 0.10);
 }
 
-/* Cozy Warm Espresso Dark Mode (no harsh pitch-black or neon glow) */
+/* ============================================================
+ * OBSIDIAN VELVET & CHAMPAGNE JADE — Crisp Executive Dark
+ * ============================================================ */
 .dark {
-  --background: #171411;
-  --foreground: #f2ece1;
-  --surface: #201c17;
-  --surface-muted: #29241e;
-  --border: #342d25;
-  --border-strong: #473e33;
-  --muted: #a6998a;
-  --accent: #8cb09f;
-  --accent-hover: #a2c3b3;
-  --accent-soft: rgba(140, 176, 159, 0.14);
-  --accent-ink: #141c18;
-  --nfc: #8faac4;
-  --nfc-soft: rgba(143, 170, 196, 0.14);
-  --qr: #8cb09f;
-  --qr-soft: rgba(140, 176, 159, 0.14);
-  --shadow-card: inset 0 1px 0 0 rgba(255, 248, 235, 0.04), 0 2px 6px rgba(0, 0, 0, 0.28);
-  --shadow-card-hover: inset 0 1px 0 0 rgba(255, 248, 235, 0.07), 0 14px 32px -12px rgba(0, 0, 0, 0.55);
-  --ambient-1: rgba(140, 176, 159, 0.07);
-  --ambient-2: rgba(196, 154, 102, 0.06);
+  --background: #0d0f12;
+  --foreground: #f5f1ea;
+  --surface: #14171c;
+  --surface-muted: #1b1f26;
+  --border: #252a33;
+  --border-strong: #363d4a;
+  --muted: #9a948b;
+  --accent: #6ec4a7;
+  --accent-hover: #86d3b9;
+  --accent-soft: rgba(110, 196, 167, 0.14);
+  --accent-ink: #081813;
+  --nfc: #7cb0e3;
+  --nfc-soft: rgba(124, 176, 227, 0.14);
+  --qr: #6ec4a7;
+  --qr-soft: rgba(110, 196, 167, 0.14);
+  --shadow-card: inset 0 1px 0 0 rgba(255, 250, 240, 0.05), 0 4px 18px -6px rgba(0, 0, 0, 0.55);
+  --shadow-card-hover: inset 0 1px 0 0 rgba(255, 250, 240, 0.09), 0 18px 38px -14px rgba(0, 0, 0, 0.72);
+  --ambient-1: rgba(110, 196, 167, 0.08);
+  --ambient-2: rgba(212, 168, 94, 0.07);
 }
 
-/* Polite, muted editorial accent themes — instant 0ms light/dark switching */
-/* "blue" = Dusty Slate Blue */
+/* Editorial accent palettes — instant 0ms light/dark switching */
+/* "blue" = Royal Slate */
 :root[data-accent="blue"] {
-  --accent: #4b6584;
-  --accent-hover: #3c526b;
-  --accent-soft: #ebf0f5;
-  --accent-ink: #faf8f4;
+  --accent: #2e5378;
+  --accent-hover: #23415f;
+  --accent-soft: #e8eff6;
+  --accent-ink: #fdfbf7;
 }
 .dark[data-accent="blue"] {
-  --accent: #95b1cf;
-  --accent-hover: #aec5dd;
-  --accent-soft: rgba(149, 177, 207, 0.15);
-  --accent-ink: #131b24;
+  --accent: #82b3e3;
+  --accent-hover: #9bc4ec;
+  --accent-soft: rgba(130, 179, 227, 0.15);
+  --accent-ink: #0b1622;
 }
 
-/* "emerald" = Soft Olive Moss */
+/* "emerald" = Deep Forest */
 :root[data-accent="emerald"] {
-  --accent: #5e724a;
-  --accent-hover: #4c5d3b;
-  --accent-soft: #eff2ea;
-  --accent-ink: #faf8f4;
+  --accent: #3d6338;
+  --accent-hover: #2f4e2b;
+  --accent-soft: #eaf1e8;
+  --accent-ink: #fdfbf7;
 }
 .dark[data-accent="emerald"] {
-  --accent: #a7bb8f;
-  --accent-hover: #bacba6;
-  --accent-soft: rgba(167, 187, 143, 0.15);
-  --accent-ink: #191f13;
+  --accent: #95c98c;
+  --accent-hover: #acd7a5;
+  --accent-soft: rgba(149, 201, 140, 0.15);
+  --accent-ink: #0e1a0c;
 }
 
-/* "amber" = Warm Honey Ochre */
+/* "amber" = Champagne Gold */
 :root[data-accent="amber"] {
-  --accent: #a67838;
-  --accent-hover: #8d652d;
-  --accent-soft: #f7efe2;
-  --accent-ink: #fffdf8;
+  --accent: #9e6e24;
+  --accent-hover: #835a1b;
+  --accent-soft: #f8efe0;
+  --accent-ink: #fffdfa;
 }
 .dark[data-accent="amber"] {
-  --accent: #d4ad70;
-  --accent-hover: #e0bf8a;
-  --accent-soft: rgba(212, 173, 112, 0.15);
-  --accent-ink: #22190c;
+  --accent: #e2b86b;
+  --accent-hover: #ecc987;
+  --accent-soft: rgba(226, 184, 107, 0.15);
+  --accent-ink: #1e1506;
 }
 
-/* "rose" = Muted Terracotta Clay */
+/* "rose" = Terracotta Rouge */
 :root[data-accent="rose"] {
-  --accent: #ad614e;
-  --accent-hover: #945140;
-  --accent-soft: #f7ece8;
-  --accent-ink: #fffdf8;
+  --accent: #a64d3d;
+  --accent-hover: #8b3e30;
+  --accent-soft: #f8eae7;
+  --accent-ink: #fffdfa;
 }
 .dark[data-accent="rose"] {
-  --accent: #d99582;
-  --accent-hover: #e3ac9c;
-  --accent-soft: rgba(217, 149, 130, 0.15);
-  --accent-ink: #26140f;
+  --accent: #e39181;
+  --accent-hover: #eca89a;
+  --accent-soft: rgba(227, 145, 129, 0.15);
+  --accent-ink: #240f0b;
 }
 
-/* "slate" = Warm Espresso Ink */
+/* "slate" = Monochrome Ink */
 :root[data-accent="slate"] {
-  --accent: #2a2520;
-  --accent-hover: #3f3831;
-  --accent-soft: #ebe5da;
+  --accent: #1e1b18;
+  --accent-hover: #332e29;
+  --accent-soft: #eae4d9;
   --accent-ink: #faf6ef;
 }
 .dark[data-accent="slate"] {
-  --accent: #e5dccd;
-  --accent-hover: #f2ece1;
-  --accent-soft: rgba(229, 220, 205, 0.14);
-  --accent-ink: #1c1814;
+  --accent: #ece4d7;
+  --accent-hover: #f7f2e9;
+  --accent-soft: rgba(236, 228, 215, 0.14);
+  --accent-ink: #141210;
 }
 
 * {
@@ -173,7 +175,7 @@ a,
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Calm warm ambient wash + subtle paper dot texture (desktop only for 60fps mobile scroll) */
+/* Ambient architectural light wash + crisp editorial grid dots */
 .bg-canvas-dots {
   background-image:
     radial-gradient(ellipse 68% 46% at 15% -5%, var(--ambient-1), transparent 60%),
@@ -185,7 +187,7 @@ a,
     background-image:
       radial-gradient(ellipse 68% 46% at 15% -5%, var(--ambient-1), transparent 60%),
       radial-gradient(ellipse 56% 42% at 92% 8%, var(--ambient-2), transparent 58%),
-      radial-gradient(color-mix(in srgb, var(--border-strong) 48%, transparent) 1px, transparent 1px);
+      radial-gradient(color-mix(in srgb, var(--border-strong) 45%, transparent) 1px, transparent 1px);
     background-size: 100% 100%, 100% 100%, 26px 26px;
   }
 }
@@ -225,7 +227,7 @@ a,
   animation: login-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Soft calm floating motion for hero showcase elements */
+/* Soft calm floating motion */
 @keyframes float-calm {
   0%,
   100% {
@@ -238,6 +240,78 @@ a,
 
 .animate-float-calm {
   animation: float-calm 6.5s ease-in-out infinite;
+}
+
+/* Ambient aurora / silk orb drift (GPU transform-only, zero layout cost) */
+@keyframes aurora-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(18px, -14px, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(-14px, 12px, 0) scale(0.96);
+  }
+}
+
+@keyframes aurora-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) scale(1);
+  }
+  40% {
+    transform: translate3d(-20px, 16px, 0) scale(1.08);
+  }
+  75% {
+    transform: translate3d(14px, -10px, 0) scale(0.95);
+  }
+}
+
+@keyframes orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes twinkle-soft {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.12);
+  }
+}
+
+.animate-aurora-a {
+  animation: aurora-drift-a 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-aurora-b {
+  animation: aurora-drift-b 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-orbit-slow {
+  animation: orbit-spin 34s linear infinite;
+  will-change: transform;
+}
+
+.animate-orbit-reverse {
+  animation: orbit-spin 44s linear infinite reverse;
+  will-change: transform;
+}
+
+.animate-twinkle {
+  animation: twinkle-soft 4.6s ease-in-out infinite;
 }
 
 /* Polite breathing live indicator */
@@ -322,7 +396,12 @@ a,
   .animate-float-calm,
   .animate-live-breath,
   .animate-radar,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-aurora-a,
+  .animate-aurora-b,
+  .animate-orbit-slow,
+  .animate-orbit-reverse,
+  .animate-twinkle {
     animation: none;
   }
 }

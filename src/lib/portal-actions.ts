@@ -260,6 +260,153 @@ export async function portalToggleReviewStatusAction(
   return { ok: true };
 }
 
+/**
+ * Allows the business owner to pause or resume their own card temporarily
+ * without ever touching the permanent qr_short_code or nfc_short_code.
+ */
+export async function portalToggleCardStatusAction(
+  productId: string,
+  nextStatus: "active" | "paused"
+) {
+  if (nextStatus !== "active" && nextStatus !== "paused") {
+    return { error: "Invalid card status." };
+  }
+  const check = await assertPortalOwnsProduct(productId);
+  if ("error" in check) return { error: check.error };
+  const { product, supabase } = check;
+
+  const { error } = await supabase
+    .from("products")
+    .update({ status: nextStatus })
+    .eq("id", product.id);
+  if (error) return { error: error.message };
+
+  invalidateRedirectCache(product.qr_short_code);
+  invalidateRedirectCache(product.nfc_short_code);
+  revalidatePath("/portal");
+  revalidatePath("/products");
+  revalidatePath(`/products/${product.id}`);
+  return { ok: true, status: nextStatus };
+}
+
+/**
+ * Allows the business owner to rename their card label (e.g. "Billing Counter Stand")
+ * without touching product_code, qr_short_code, or nfc_short_code.
+ */
+export async function portalUpdateCardLabelAction(
+  productId: string,
+  rawName: string
+) {
+  const cleanName = rawName.trim().slice(0, 80);
+  if (cleanName.length < 2) return { error: "Enter a card label (at least 2 characters)." };
+
+  const check = await assertPortalOwnsProduct(productId);
+  if ("error" in check) return { error: check.error };
+  const { product, supabase } = check;
+
+  const { error } = await supabase
+    .from("products")
+    .update({ name: cleanName })
+    .eq("id", product.id);
+  if (error) return { error: error.message };
+
+  revalidatePath("/portal");
+  revalidatePath("/products");
+  return { ok: true, name: cleanName };
+}
+
+/**
+ * Allows the business owner to delete a review item from their own inbox.
+ */
+export async function portalDeleteReviewAction(reviewId: string) {
+  const session = await getPortalSession();
+  if (!session) return { error: "Session expired." };
+  const supabase = createSupabaseAdminClient();
+
+  const { data: rev } = await supabase
+    .from("customer_reviews")
+    .select("id, product_id, customer_id")
+    .eq("id", reviewId)
+    .maybeSingle();
+
+  if (!rev) return { error: "Review not found." };
+  if (session.accountType === "card" && rev.product_id !== session.productId) {
+    return { error: "Unauthorized." };
+  }
+  if (session.accountType === "customer" && rev.customer_id !== session.customerId) {
+    return { error: "Unauthorized." };
+  }
+
+  const { error } = await supabase.from("customer_reviews").delete().eq("id", reviewId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/portal");
+  revalidatePath("/portal-admin");
+  return { ok: true };
+}
+
+/**
+ * Allows the logged-in business owner to change their own portal password & display name.
+ */
+export async function portalChangeOwnAccountAction(input: {
+  displayName?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}) {
+  const session = await getPortalSession();
+  if (!session) return { error: "Session expired. Please sign in again." };
+  const supabase = createSupabaseAdminClient();
+
+  const { data: acc, error: fetchErr } = await supabase
+    .from("portal_accounts")
+    .select("*")
+    .eq("id", session.accountId)
+    .maybeSingle();
+  if (fetchErr || !acc) return { error: "Account not found." };
+
+  const updates: Record<string, unknown> = {};
+  if (typeof input.displayName === "string" && input.displayName.trim().length >= 2) {
+    updates.display_name = input.displayName.trim().slice(0, 80);
+  }
+
+  if (input.newPassword && input.newPassword.trim().length > 0) {
+    if (!input.currentPassword || !verifyPortalPassword(input.currentPassword, acc.password_hash)) {
+      return { error: "Current password is incorrect." };
+    }
+    if (input.newPassword.trim().length < 4) {
+      return { error: "New password must be at least 4 characters." };
+    }
+    updates.password_hash = hashPortalPassword(input.newPassword.trim());
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return { error: "Nothing to update." };
+  }
+
+  const { error } = await supabase
+    .from("portal_accounts")
+    .update(updates)
+    .eq("id", acc.id);
+  if (error) return { error: error.message };
+
+  const nextDisplay =
+    (typeof updates.display_name === "string" ? updates.display_name : acc.display_name) ||
+    acc.login_id.toUpperCase();
+
+  await setPortalSessionCookie({
+    accountId: acc.id,
+    loginId: acc.login_id,
+    accountType: acc.account_type,
+    productId: acc.product_id,
+    customerId: acc.customer_id,
+    displayName: nextDisplay,
+  });
+
+  revalidatePath("/portal");
+  revalidatePath("/portal-admin");
+  return { ok: true, displayName: nextDisplay };
+}
+
 /* ============================================================
  * PUBLIC REVIEW & FEEDBACK SUBMISSION (/r/[code])
  * ============================================================ */
