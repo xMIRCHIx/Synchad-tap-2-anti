@@ -776,12 +776,15 @@ export function PortalAdminClient({
               </div>
 
               <div>
-                <Label>Business Highlights (comma-separated)</Label>
+                <Label>Business Highlights / Keywords (comma-separated)</Label>
                 <Input
                   value={profHighlights}
                   onChange={(e) => setProfHighlights(e.target.value)}
-                  placeholder="delicious taste, fast service, polite staff, clean place"
+                  placeholder="e.g. bridal lehenga, fabric quality OR wedding shoot, photo editing"
                 />
+                <p className="mt-1 text-[11px] text-muted">
+                  Picking a category auto-fills matching keywords. Add exact products/services so reviews stay strictly around this business only!
+                </p>
               </div>
 
               <div className="rounded-xl border border-border bg-surface-muted/35 p-3.5 space-y-2">

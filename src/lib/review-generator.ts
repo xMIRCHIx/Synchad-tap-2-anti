@@ -1,16 +1,23 @@
 export type ReviewLanguage = "english" | "hinglish" | "hindi";
 
 export type BusinessCategory =
+  | "clothing_store"
+  | "photo_studio"
   | "cafe_restaurant"
   | "salon_spa"
+  | "makeup_artist"
+  | "bakery_sweets"
   | "clinic_dental"
   | "hotel_resort"
   | "gym_fitness"
+  | "jewelry_optical"
+  | "mobile_tech"
+  | "electronics_furniture"
   | "retail_boutique"
   | "pet_shop"
-  | "mobile_tech"
-  | "jewelry_optical"
   | "auto_service"
+  | "coaching_education"
+  | "real_estate"
   | "general";
 
 export interface CategoryMeta {
@@ -21,14 +28,48 @@ export interface CategoryMeta {
 
 export const BUSINESS_CATEGORIES: CategoryMeta[] = [
   {
+    id: "clothing_store",
+    label: "Clothing / Garments / Saree / Boutique",
+    defaultHighlights: [
+      "great fabric quality",
+      "trendy collection",
+      "perfect fitting",
+      "fair prices",
+      "wide variety",
+      "helpful staff",
+    ],
+  },
+  {
+    id: "photo_studio",
+    label: "Photo Studio / Photography / Videography",
+    defaultHighlights: [
+      "stunning photo quality",
+      "creative angles",
+      "great lighting",
+      "friendly photographer",
+      "neat editing",
+      "timely delivery",
+    ],
+  },
+  {
     id: "cafe_restaurant",
-    label: "Cafe / Restaurant / Bakery",
+    label: "Cafe / Restaurant / Dining",
     defaultHighlights: ["delicious taste", "quick service", "cozy ambience", "fresh quality", "polite staff"],
+  },
+  {
+    id: "bakery_sweets",
+    label: "Bakery / Sweets / Cake Shop",
+    defaultHighlights: ["fresh & delicious", "amazing taste", "neat packaging", "great variety", "hygienic preparation"],
   },
   {
     id: "salon_spa",
     label: "Salon / Spa / Beauty",
     defaultHighlights: ["skilled stylist", "hygienic setup", "relaxing vibe", "great results", "reasonable pricing"],
+  },
+  {
+    id: "makeup_artist",
+    label: "Makeup Artist / Bridal Studio",
+    defaultHighlights: ["flawless makeup", "long-lasting finish", "hygienic products", "calm & patient team", "on-time service"],
   },
   {
     id: "clinic_dental",
@@ -46,8 +87,23 @@ export const BUSINESS_CATEGORIES: CategoryMeta[] = [
     defaultHighlights: ["well-maintained machines", "helpful trainers", "motivating energy", "clean space", "good timings"],
   },
   {
+    id: "jewelry_optical",
+    label: "Jewelry / Optical / Watch",
+    defaultHighlights: ["stunning designs", "genuine quality", "patient staff", "great finishing", "fair pricing"],
+  },
+  {
+    id: "mobile_tech",
+    label: "Mobile / Electronics / Repair",
+    defaultHighlights: ["fast repair", "genuine parts", "honest pricing", "clear guidance", "friendly service"],
+  },
+  {
+    id: "electronics_furniture",
+    label: "Furniture / Home Decor / Appliances",
+    defaultHighlights: ["sturdy quality", "modern designs", "fair pricing", "timely delivery", "helpful staff"],
+  },
+  {
     id: "retail_boutique",
-    label: "Retail / Boutique / Gift Shop",
+    label: "Retail / Gift / Variety Store",
     defaultHighlights: ["trendy collection", "premium quality", "fair prices", "helpful staff", "great packaging"],
   },
   {
@@ -56,26 +112,33 @@ export const BUSINESS_CATEGORIES: CategoryMeta[] = [
     defaultHighlights: ["gentle care", "happy pets", "clean grooming", "helpful advice", "quality products"],
   },
   {
-    id: "mobile_tech",
-    label: "Mobile / Electronics / Repair",
-    defaultHighlights: ["fast repair", "genuine parts", "honest pricing", "clear guidance", "friendly service"],
-  },
-  {
-    id: "jewelry_optical",
-    label: "Jewelry / Optical / Watch",
-    defaultHighlights: ["stunning designs", "genuine quality", "patient staff", "great finishing", "fair pricing"],
-  },
-  {
     id: "auto_service",
     label: "Car Wash / Auto / Detailing",
     defaultHighlights: ["spotless finish", "quick turnaround", "fair rates", "skilled team", "attention to detail"],
   },
   {
+    id: "coaching_education",
+    label: "Coaching / Classes / Institute",
+    defaultHighlights: ["clear teaching", "supportive faculty", "good study material", "positive environment", "noticeable progress"],
+  },
+  {
+    id: "real_estate",
+    label: "Real Estate / Property Consultant",
+    defaultHighlights: ["honest guidance", "transparent dealing", "great options", "timely follow-up", "smooth paperwork"],
+  },
+  {
     id: "general",
-    label: "Local Business / Office",
+    label: "Other Local Business / Office",
     defaultHighlights: ["great service", "friendly staff", "clean place", "value for money", "quick response"],
   },
 ];
+
+export function getCategoryMeta(categoryId: string): CategoryMeta {
+  return (
+    BUSINESS_CATEGORIES.find((c) => c.id === categoryId) ??
+    BUSINESS_CATEGORIES[BUSINESS_CATEGORIES.length - 1]
+  );
+}
 
 export const LOW_RATING_TAGS = [
   "Long wait time",
@@ -103,16 +166,23 @@ function joinList(items: string[], lang: ReviewLanguage): string {
 
 function categoryNoun(category: string, lang: ReviewLanguage): string {
   const map: Record<string, Record<ReviewLanguage, string>> = {
+    clothing_store: { english: "clothing store", hinglish: "clothing store", hindi: "कपड़ों की दुकान" },
+    photo_studio: { english: "photo studio", hinglish: "photo studio", hindi: "फोटो स्टूडियो" },
     cafe_restaurant: { english: "place", hinglish: "cafe/restaurant", hindi: "जगह" },
+    bakery_sweets: { english: "bakery", hinglish: "bakery", hindi: "बेकरी" },
     salon_spa: { english: "salon", hinglish: "salon", hindi: "सैलून" },
+    makeup_artist: { english: "makeup studio", hinglish: "makeup studio", hindi: "मेकअप स्टूडियो" },
     clinic_dental: { english: "clinic", hinglish: "clinic", hindi: "क्लिनिक" },
     hotel_resort: { english: "stay", hinglish: "hotel", hindi: "होटल" },
     gym_fitness: { english: "gym", hinglish: "gym", hindi: "जिम" },
+    jewelry_optical: { english: "showroom", hinglish: "showroom", hindi: "शोरूम" },
+    mobile_tech: { english: "store", hinglish: "shop", hindi: "शॉप" },
+    electronics_furniture: { english: "showroom", hinglish: "showroom", hindi: "शोरूम" },
     retail_boutique: { english: "store", hinglish: "shop", hindi: "शॉप" },
     pet_shop: { english: "pet care spot", hinglish: "pet shop", hindi: "पेट शॉप" },
-    mobile_tech: { english: "store", hinglish: "shop", hindi: "शॉप" },
-    jewelry_optical: { english: "showroom", hinglish: "showroom", hindi: "शोरूम" },
     auto_service: { english: "service center", hinglish: "service center", hindi: "सर्विस सेंटर" },
+    coaching_education: { english: "institute", hinglish: "coaching institute", hindi: "कोचिंग" },
+    real_estate: { english: "agency", hinglish: "property consultant", hindi: "प्रॉपर्टी कंसल्टेंट" },
     general: { english: "place", hinglish: "jagah", hindi: "जगह" },
   };
   return (map[category] ?? map.general)[lang];

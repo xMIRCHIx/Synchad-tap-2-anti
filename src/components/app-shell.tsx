@@ -37,7 +37,12 @@ import { cn } from "@/lib/utils";
 import type { AdminUser, WorkspaceSettings } from "@/types/database";
 import { toast } from "sonner";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  badge?: string;
+}[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/products", label: "Products", icon: QrCode },
   { href: "/batches", label: "Bulk Batches", icon: Layers },
@@ -45,7 +50,7 @@ const NAV_ITEMS = [
   { href: "/sheet-print", label: "Sheet Print", icon: LayoutGrid },
   { href: "/print-studio", label: "Print Studio", icon: Printer },
   { href: "/hubs", label: "Link Hubs", icon: Link2 },
-  { href: "/portal-admin", label: "Client Portal", icon: UserCheck },
+  { href: "/portal-admin", label: "Client Portal", icon: UserCheck, badge: "NEW" },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -218,6 +223,11 @@ export function AppShell({
               />
               {(!collapsed || isMobile) && (
                 <span className="truncate">{item.label}</span>
+              )}
+              {item.badge && (!collapsed || isMobile) && !active && (
+                <span className="ml-auto rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-accent">
+                  {item.badge}
+                </span>
               )}
               {active && (!collapsed || isMobile) && (
                 <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />

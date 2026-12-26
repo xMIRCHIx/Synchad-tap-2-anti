@@ -152,7 +152,7 @@ export function PortalDashboardClient({
         enabled: draft.enabled,
         business_name: draft.business_name,
         category: draft.category,
-        highlights: draft.highlights,
+        highlights: draft.highlights.map((s) => s.trim()).filter(Boolean),
         language: draft.language,
         google_review_url: draft.google_review_url || "",
         gemini_api_key: geminiDrafts[product.id] || undefined,
@@ -461,7 +461,7 @@ export function PortalDashboardClient({
                                 ...prev,
                                 [p.id]: {
                                   ...draft,
-                                  highlights: e.target.value.split(",").map((s) => s.trim()),
+                                  highlights: e.target.value.split(",").map((s) => s.replace(/^\s+/, "")),
                                 },
                               }))
                             }

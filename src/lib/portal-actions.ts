@@ -14,7 +14,7 @@ import {
   verifyPortalPassword,
 } from "@/lib/portal-auth";
 import { sanitizeRedirectUrl } from "@/lib/validators";
-import { generateSmartReview, type ReviewLanguage } from "@/lib/review-generator";
+import { generateSmartReview, getCategoryMeta, type ReviewLanguage } from "@/lib/review-generator";
 
 /* ============================================================
  * PORTAL LOGIN / LOGOUT
@@ -497,10 +497,13 @@ export async function generateBusinessAiReviewAction(input: {
         ? "Write in natural Indian Hinglish (Hindi words in English letters, casual real-customer tone)."
         : "Write in natural everyday English (casual real-customer tone, not robotic or overly formal).";
 
+  const categoryLabel = getCategoryMeta(category).label;
+
   const prompt = [
-    `Write ONE short, authentic, completely unique Google Review (2 to 3 sentences, max 55 words) for "${businessName}" (category: ${category.replace(/_/g, " ")}).`,
+    `Write ONE short, authentic, completely unique Google Review (2 to 3 sentences, max 55 words) for "${businessName}" (business type: ${categoryLabel}).`,
     `Rating: ${input.rating} out of 5 stars.`,
     chosenTags.length > 0 ? `Mention naturally: ${chosenTags.join(", ")}.` : "",
+    `Keep the review 100% focused on this exact business type and its real products/services — NEVER mention food, cafes, or unrelated industries.`,
     langRule,
     `Variation seed: ${input.nonce ?? Date.now()}. Do not use quotation marks, hashtags, emojis spam, or markdown. Return ONLY the review text.`,
   ]
