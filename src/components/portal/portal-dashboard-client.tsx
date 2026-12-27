@@ -12,8 +12,11 @@ import {
   EyeOff,
   Globe,
   KeyRound,
+  Layers,
   LayoutDashboard,
+  LayoutGrid,
   Link2,
+  List,
   Lock,
   LogOut,
   Menu,
@@ -24,11 +27,13 @@ import {
   Pencil,
   Phone,
   PlayCircle,
+  Plus,
   QrCode,
   RefreshCw,
   Save,
   Search,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Star,
   Sun,
@@ -42,6 +47,7 @@ import {
   portalChangeOwnAccountAction,
   portalDeleteReviewAction,
   portalLogoutAction,
+  portalSaveCardSmartHubAction,
   portalSaveReviewProfileAction,
   portalToggleCardStatusAction,
   portalToggleReviewStatusAction,
@@ -55,6 +61,18 @@ import {
   type ReviewLanguage,
 } from "@/lib/review-generator";
 import { downloadSingleQrPng } from "@/lib/qr-export";
+import { HubView } from "@/components/hubs/hub-view";
+import { HubLinkGlyph } from "@/components/hubs/hub-icon";
+import {
+  HUB_LINK_TYPES,
+  HUB_THEMES,
+  getHubLinkMeta,
+  type HubLayoutStyle,
+  type HubLinkItem,
+  type HubLinkType,
+  type HubThemeId,
+  type SmartHub,
+} from "@/lib/smart-hubs";
 
 interface PortalProduct {
   id: string;
@@ -96,17 +114,25 @@ interface PortalReviewItem {
   created_at: string;
 }
 
-type PortalSection = "overview" | "stands" | "google_reviews" | "inbox" | "account";
+type PortalSection =
+  | "overview"
+  | "stands"
+  | "smart_hub"
+  | "google_reviews"
+  | "inbox"
+  | "account";
 
 export function PortalDashboardClient({
   account: initialAccount,
   products: initialProducts,
+  initialHubs = [],
   profiles,
   initialReviews,
   baseUrl,
 }: {
   account: { loginId: string; displayName: string; accountType: "card" | "customer" };
   products: PortalProduct[];
+  initialHubs?: SmartHub[];
   profiles: PortalReviewProfile[];
   initialReviews: PortalReviewItem[];
   baseUrl: string;
@@ -117,6 +143,7 @@ export function PortalDashboardClient({
   const [section, setSection] = React.useState<PortalSection>("overview");
   const [account, setAccount] = React.useState(initialAccount);
   const [products, setProducts] = React.useState<PortalProduct[]>(initialProducts);
+  const [hubs, setHubs] = React.useState<SmartHub[]>(initialHubs);
   const [reviews, setReviews] = React.useState<PortalReviewItem[]>(initialReviews);
 
   // Selected card for dedicated Google Reviews Studio
@@ -344,8 +371,14 @@ export function PortalDashboardClient({
       }));
       setGeminiDrafts((prev) => ({ ...prev, [product.id]: "" }));
       if (alsoActivateHelper) {
-        const helperUrl = `${cleanBase}/r/${product.qr_short_code}`;
-        await handleSaveLink(product, helperUrl);
+        if ((product.destination_url || "").includes("/h/")) {
+          toast.success(
+            "Saved! Your Multi-Link Hub stays active and its Google Review button now uses these updated settings."
+          );
+        } else {
+          const helperUrl = `${cleanBase}/r/${product.qr_short_code}`;
+          await handleSaveLink(product, helperUrl);
+        }
       } else {
         toast.success(
           clearKey ? "Gemini API key removed." : "Google Review profile saved!"
@@ -445,6 +478,117 @@ export function PortalDashboardClient({
     ? (studioProduct.destination_url || "").includes(`/r/${studioProduct.qr_short_code}`)
     : false;
 
+  // Smart Link Hub state for studioProduct
+  const matchedHub = React.useMemo(() => {
+    if (!studioProduct) return null;
+    return (
+      hubs.find(
+        (h) =>
+          (studioProduct.destination_url || "")
+            .toLowerCase()
+            .includes(`/h/${h.slug.toLowerCase()}`) ||
+          h.slug.toLowerCase().startsWith(studioProduct.product_code.toLowerCase())
+      ) ?? null
+    );
+  }, [hubs, studioProduct]);
+
+  const [hubTitle, setHubTitle] = React.useState("");
+  const [hubSubtitle, setHubSubtitle] = React.useState("");
+  const [hubBadge, setHubBadge] = React.useState("Verified Business");
+  const [hubTheme, setHubTheme] = React.useState<HubThemeId>("ivory");
+  const [hubLayout, setHubLayout] = React.useState<HubLayoutStyle>("list");
+  const [hubLinks, setHubLinks] = React.useState<HubLinkItem[]>([]);
+  const [savingHub, setSavingHub] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!studioProduct) return;
+    const helperLink = `${cleanBase}/r/${studioProduct.qr_short_code}`;
+    if (matchedHub) {
+      setHubTitle(matchedHub.title);
+      setHubSubtitle(matchedHub.subtitle ?? "");
+      setHubBadge(matchedHub.badge_text ?? "Verified Business");
+      setHubTheme(matchedHub.theme);
+      setHubLayout(matchedHub.layout_style);
+      setHubLinks(
+        (matchedHub.links ?? []).map((l) =>
+          l.type === "google_review" ? { ...l, url: helperLink } : l
+        )
+      );
+    } else {
+      setHubTitle(studioDraft?.business_name || account.displayName || studioProduct.name);
+      setHubSubtitle("Tap any link below to connect");
+      setHubBadge("Verified Business");
+      setHubTheme("ivory");
+      setHubLayout("list");
+      setHubLinks([
+        {
+          id: "def-rev",
+          type: "google_review",
+          label: "Rate us on Google",
+          subtitle: "Takes 10 seconds · AI Review Helper!",
+          url: helperLink,
+          highlight: true,
+        },
+        {
+          id: "def-ig",
+          type: "instagram",
+          label: "Follow on Instagram",
+          subtitle: "Reels, offers & updates",
+          url: "",
+        },
+        {
+          id: "def-wa",
+          type: "whatsapp",
+          label: "Chat on WhatsApp",
+          subtitle: "Quick replies & orders",
+          url: "",
+        },
+      ]);
+    }
+  }, [studioProduct, matchedHub, cleanBase, studioDraft?.business_name, account.displayName]);
+
+  async function handleSavePortalHub(activateOnCard: boolean) {
+    if (!studioProduct) return;
+    setSavingHub(true);
+    try {
+      const res = await portalSaveCardSmartHubAction({
+        productId: studioProduct.id,
+        hubId: matchedHub?.id,
+        title: hubTitle,
+        subtitle: hubSubtitle,
+        badge_text: hubBadge,
+        theme: hubTheme,
+        layout_style: hubLayout,
+        links: hubLinks,
+        activateOnCard,
+      });
+      if (res.error || !res.hub) {
+        toast.error(res.error || "Failed to save Multi-Link Hub.");
+        return;
+      }
+      setHubs((prev) => {
+        const exists = prev.some((h) => h.id === res.hub!.id);
+        return exists
+          ? prev.map((h) => (h.id === res.hub!.id ? res.hub! : h))
+          : [res.hub!, ...prev];
+      });
+      if (res.destinationUrl) {
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === studioProduct.id ? { ...p, destination_url: res.destinationUrl! } : p
+          )
+        );
+      }
+      toast.success(
+        activateOnCard
+          ? `Multi-Link Hub activated on ${studioProduct.product_code}! Google Review opens your Smart Review Dashboard first.`
+          : "Multi-Link Hub saved!"
+      );
+    } finally {
+      setSavingHub(false);
+    }
+  }
+
   const sampleReviewText = React.useMemo(() => {
     if (!studioDraft) return "";
     return generateSmartReview({
@@ -501,6 +645,7 @@ export function PortalDashboardClient({
   }[] = [
     { id: "overview", label: "Dashboard", icon: LayoutDashboard },
     { id: "stands", label: "Stands & Links", icon: Link2 },
+    { id: "smart_hub", label: "Multi-Link Hub", icon: Layers },
     { id: "google_reviews", label: "Google Review", icon: Sparkles },
     {
       id: "inbox",
@@ -1265,114 +1410,189 @@ export function PortalDashboardClient({
                       </div>
                     </div>
 
-                    {/* Two Crisp Mode Cards */}
-                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                      <div
-                        className="flex flex-col justify-between rounded-2xl border p-4"
-                        style={{
-                          backgroundColor: usingHelper ? ui.accentSoft : ui.surfaceAlt,
-                          borderColor: usingHelper ? ui.accent : ui.border,
-                        }}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold">
-                              Mode A · Smart Google Review Page
-                            </span>
-                            {usingHelper && (
-                              <span
-                                className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
-                                style={{ backgroundColor: ui.accent }}
-                              >
-                                ACTIVE
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
-                            1–3★ ratings stay private in your inbox; 4–5★ visitors get tailored Google review drafts.
-                          </p>
-                        </div>
+                    {/* Three Connected Modes: Google Review | Multi-Link Hub | Direct URL */}
+                    {(() => {
+                      const usingHub = (p.destination_url || "").includes("/h/");
+                      const cardHub = hubs.find(
+                        (h) =>
+                          (p.destination_url || "")
+                            .toLowerCase()
+                            .includes(`/h/${h.slug.toLowerCase()}`) ||
+                          h.slug.toLowerCase().startsWith(p.product_code.toLowerCase())
+                      );
+                      const hubUrl = cardHub ? `${cleanBase}/h/${cardHub.slug}` : null;
 
-                        <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                          {!usingHelper && (
-                            <button
-                              type="button"
-                              disabled={savingLinkId === p.id}
-                              onClick={() => handleSaveLink(p, helperUrl)}
-                              className="bento-hero inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white"
-                            >
-                              Activate Review Mode
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStudioProductId(p.id);
-                              setSection("google_reviews");
-                            }}
-                            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
-                            style={{ backgroundColor: ui.surface, borderColor: ui.borderStrong }}
-                          >
-                            Edit Review Settings →
-                          </button>
-                        </div>
-                      </div>
-
-                      <div
-                        className="flex flex-col justify-between rounded-2xl border p-4"
-                        style={{
-                          backgroundColor: !usingHelper ? ui.accentSoft : ui.surfaceAlt,
-                          borderColor: !usingHelper ? ui.accent : ui.border,
-                        }}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold">
-                              Mode B · Direct Custom Website / Social Link
-                            </span>
-                            {!usingHelper && p.destination_url && (
-                              <span
-                                className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
-                                style={{ backgroundColor: ui.accent }}
-                              >
-                                ACTIVE
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
-                            Open Instagram, WhatsApp, YouTube, Digital Menu, or your Website directly.
-                          </p>
-                        </div>
-
-                        <div className="mt-3.5 flex gap-2">
-                          <input
-                            value={usingHelper ? "" : linkDrafts[p.id] ?? ""}
-                            onChange={(e) =>
-                              setLinkDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
-                            }
-                            placeholder="https://instagram.com/yourshop"
-                            className="h-9 min-w-0 flex-1 rounded-full border px-3.5 font-mono text-xs focus:outline-none"
+                      return (
+                        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+                          {/* MODE A: SMART GOOGLE REVIEW */}
+                          <div
+                            className="flex flex-col justify-between rounded-2xl border p-4"
                             style={{
-                              backgroundColor: ui.surface,
-                              borderColor: ui.borderStrong,
-                              color: ui.text,
+                              backgroundColor: usingHelper ? ui.accentSoft : ui.surfaceAlt,
+                              borderColor: usingHelper ? ui.accent : ui.border,
                             }}
-                          />
-                          <button
-                            type="button"
-                            disabled={
-                              savingLinkId === p.id ||
-                              !(linkDrafts[p.id] || "").trim() ||
-                              (linkDrafts[p.id] || "").includes(`/r/${p.qr_short_code}`)
-                            }
-                            onClick={() => handleSaveLink(p)}
-                            className="bento-hero inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white disabled:opacity-45"
                           >
-                            <Save className="h-3.5 w-3.5" /> Save URL
-                          </button>
+                            <div>
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold">
+                                  Mode A · Google Review Only
+                                </span>
+                                {usingHelper && (
+                                  <span
+                                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+                                    style={{ backgroundColor: ui.accent }}
+                                  >
+                                    ACTIVE
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
+                                Opens Smart Review Page directly (1–3★ private · 4–5★ AI draft + Google).
+                              </p>
+                            </div>
+
+                            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                              {!usingHelper && (
+                                <button
+                                  type="button"
+                                  disabled={savingLinkId === p.id}
+                                  onClick={() => handleSaveLink(p, helperUrl)}
+                                  className="bento-hero inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white"
+                                >
+                                  Activate
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStudioProductId(p.id);
+                                  setSection("google_reviews");
+                                }}
+                                className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                                style={{ backgroundColor: ui.surface, borderColor: ui.borderStrong }}
+                              >
+                                Review Setup →
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* MODE B: SMART MULTI-LINK HUB (auto-routes Google Review -> /r/...) */}
+                          <div
+                            className="flex flex-col justify-between rounded-2xl border p-4"
+                            style={{
+                              backgroundColor: usingHub ? ui.accentSoft : ui.surfaceAlt,
+                              borderColor: usingHub ? ui.accent : ui.border,
+                            }}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold">
+                                  Mode B · Multi-Link Hub
+                                </span>
+                                {usingHub && (
+                                  <span
+                                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+                                    style={{ backgroundColor: ui.accent }}
+                                  >
+                                    ACTIVE
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
+                                All links on 1 luxury page (Google Review auto-opens Smart Review Dashboard first + Insta + WA + UPI).
+                              </p>
+                            </div>
+
+                            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                              {!usingHub && hubUrl && (
+                                <button
+                                  type="button"
+                                  disabled={savingLinkId === p.id}
+                                  onClick={() => handleSaveLink(p, hubUrl)}
+                                  className="bento-hero inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white"
+                                >
+                                  Activate Hub
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStudioProductId(p.id);
+                                  setSection("smart_hub");
+                                }}
+                                className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold"
+                                style={{ backgroundColor: ui.surface, borderColor: ui.borderStrong }}
+                              >
+                                {cardHub ? "Edit Multi-Link Hub →" : "Build Multi-Link Hub →"}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* MODE C: DIRECT SINGLE URL */}
+                          <div
+                            className="flex flex-col justify-between rounded-2xl border p-4"
+                            style={{
+                              backgroundColor:
+                                !usingHelper && !usingHub && p.destination_url
+                                  ? ui.accentSoft
+                                  : ui.surfaceAlt,
+                              borderColor:
+                                !usingHelper && !usingHub && p.destination_url
+                                  ? ui.accent
+                                  : ui.border,
+                            }}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold">
+                                  Mode C · Direct Website / Social
+                                </span>
+                                {!usingHelper && !usingHub && p.destination_url && (
+                                  <span
+                                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+                                    style={{ backgroundColor: ui.accent }}
+                                  >
+                                    ACTIVE
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
+                                Redirect straight to Instagram, WhatsApp, YouTube, or your Website.
+                              </p>
+                            </div>
+
+                            <div className="mt-3.5 flex gap-2">
+                              <input
+                                value={usingHelper || usingHub ? "" : linkDrafts[p.id] ?? ""}
+                                onChange={(e) =>
+                                  setLinkDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                                }
+                                placeholder="https://instagram.com/yourshop"
+                                className="h-9 min-w-0 flex-1 rounded-full border px-3.5 font-mono text-xs focus:outline-none"
+                                style={{
+                                  backgroundColor: ui.surface,
+                                  borderColor: ui.borderStrong,
+                                  color: ui.text,
+                                }}
+                              />
+                              <button
+                                type="button"
+                                disabled={
+                                  savingLinkId === p.id ||
+                                  !(linkDrafts[p.id] || "").trim() ||
+                                  (linkDrafts[p.id] || "").includes(`/r/${p.qr_short_code}`) ||
+                                  (linkDrafts[p.id] || "").includes("/h/")
+                                }
+                                onClick={() => handleSaveLink(p)}
+                                className="bento-hero inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-white disabled:opacity-45"
+                              >
+                                <Save className="h-3.5 w-3.5" /> Save
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      );
+                    })()}
 
                     <div
                       className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs"
@@ -1403,6 +1623,386 @@ export function PortalDashboardClient({
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* ============================================================
+           * SECTION 2B: DEDICATED MULTI-LINK HUB BUILDER FOR OWNERS
+           * ============================================================ */}
+          {section === "smart_hub" && studioProduct && (
+            <div className="space-y-5 animate-login-enter">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-[26px] font-bold tracking-tight">
+                    Multi-Link Hub Builder
+                  </h1>
+                  <p className="mt-0.5 text-sm" style={{ color: ui.muted }}>
+                    Combine Google Review, Instagram, WhatsApp, UPI &amp; Website on one luxury mobile page — Google Review automatically opens your Smart Review Dashboard first!
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {products.length > 1 && (
+                    <select
+                      value={studioProduct.id}
+                      onChange={(e) => setStudioProductId(e.target.value)}
+                      className="h-9.5 rounded-full border px-4 text-xs font-semibold focus:outline-none"
+                      style={{
+                        backgroundColor: ui.surface,
+                        borderColor: ui.borderStrong,
+                        color: ui.text,
+                      }}
+                    >
+                      {products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.product_code} · {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {matchedHub && (
+                    <a
+                      href={`${cleanBase}/h/${matchedHub.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9.5 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold"
+                      style={{
+                        backgroundColor: ui.surface,
+                        borderColor: ui.borderStrong,
+                        color: ui.text,
+                      }}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" /> Open Live Hub
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Left 7 Cols: Hub Settings & Links */}
+                <div className="space-y-4 lg:col-span-7">
+                  <div
+                    className="rounded-[24px] border p-6 space-y-4"
+                    style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                  >
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold">Shop / Brand Title *</label>
+                        <input
+                          value={hubTitle}
+                          onChange={(e) => setHubTitle(e.target.value)}
+                          placeholder="e.g. Royal Chai Cafe"
+                          className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
+                          style={{
+                            backgroundColor: ui.surfaceAlt,
+                            borderColor: ui.border,
+                            color: ui.text,
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold">Tagline / Timings</label>
+                        <input
+                          value={hubSubtitle}
+                          onChange={(e) => setHubSubtitle(e.target.value)}
+                          placeholder="Ambikapur · Open 10 AM – 9 PM"
+                          className="h-10 w-full rounded-xl border px-3 text-xs focus:outline-none"
+                          style={{
+                            backgroundColor: ui.surfaceAlt,
+                            borderColor: ui.border,
+                            color: ui.text,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {(Object.keys(HUB_THEMES) as HubThemeId[]).map((tid) => {
+                        const t = HUB_THEMES[tid];
+                        const active = hubTheme === tid;
+                        return (
+                          <button
+                            key={tid}
+                            type="button"
+                            onClick={() => setHubTheme(tid)}
+                            className="flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition"
+                            style={{
+                              backgroundColor: active ? ui.accentSoft : ui.surfaceAlt,
+                              borderColor: active ? ui.accent : ui.border,
+                            }}
+                          >
+                            <span
+                              className="h-5 w-5 shrink-0 rounded-full border border-black/10"
+                              style={{
+                                background: `linear-gradient(135deg, ${t.previewBg} 45%, ${t.previewAccent} 100%)`,
+                              }}
+                            />
+                            <span className="truncate">{t.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-between border-t pt-3" style={{ borderColor: ui.border }}>
+                      <span className="text-xs font-semibold">Button Layout</span>
+                      <div
+                        className="inline-flex rounded-full border p-0.5 text-xs font-semibold"
+                        style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setHubLayout("list")}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1"
+                          style={{
+                            backgroundColor: hubLayout === "list" ? ui.accent : "transparent",
+                            color: hubLayout === "list" ? "#ffffff" : ui.muted,
+                          }}
+                        >
+                          <List className="h-3 w-3" /> List
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHubLayout("bento")}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1"
+                          style={{
+                            backgroundColor: hubLayout === "bento" ? ui.accent : "transparent",
+                            color: hubLayout === "bento" ? "#ffffff" : ui.muted,
+                          }}
+                        >
+                          <LayoutGrid className="h-3 w-3" /> Bento
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Hub Links List */}
+                  <div
+                    className="rounded-[24px] border p-6 space-y-3.5"
+                    style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                  >
+                    <div className="flex flex-wrap gap-1.5">
+                      {HUB_LINK_TYPES.map((m) => (
+                        <button
+                          key={m.type}
+                          type="button"
+                          onClick={() =>
+                            setHubLinks((prev) => [
+                              ...prev,
+                              {
+                                id: `hl-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+                                type: m.type,
+                                label: m.defaultLabel,
+                                subtitle: m.defaultSubtitle,
+                                url:
+                                  m.type === "google_review"
+                                    ? `${cleanBase}/r/${studioProduct.qr_short_code}`
+                                    : "",
+                                highlight: m.type === "google_review",
+                              },
+                            ])
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
+                          style={{ backgroundColor: ui.surfaceAlt, borderColor: ui.border }}
+                        >
+                          <Plus className="h-3 w-3" style={{ color: ui.accent }} /> {m.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {hubLinks.map((lnk) => {
+                        const meta = getHubLinkMeta(lnk.type);
+                        const isGoogleRev = lnk.type === "google_review";
+                        return (
+                          <div
+                            key={lnk.id}
+                            className="rounded-2xl border p-3.5 space-y-2"
+                            style={{
+                              backgroundColor: lnk.highlight ? ui.accentSoft : ui.surfaceAlt,
+                              borderColor: lnk.highlight ? ui.accent : ui.border,
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg"
+                                  style={{ background: meta.iconBg, color: meta.iconColor }}
+                                >
+                                  <HubLinkGlyph type={lnk.type} className="h-3.5 w-3.5" />
+                                </span>
+                                <span className="text-xs font-bold">{meta.label}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setHubLinks((prev) =>
+                                      prev.map((x) =>
+                                        x.id === lnk.id ? { ...x, highlight: !x.highlight } : x
+                                      )
+                                    )
+                                  }
+                                  title="Feature at top"
+                                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border text-amber-500"
+                                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                                >
+                                  <Star
+                                    className="h-3.5 w-3.5"
+                                    fill={lnk.highlight ? "currentColor" : "none"}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setHubLinks((prev) => prev.filter((x) => x.id !== lnk.id))
+                                  }
+                                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border text-rose-500"
+                                  style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <input
+                                value={lnk.label}
+                                onChange={(e) =>
+                                  setHubLinks((prev) =>
+                                    prev.map((x) =>
+                                      x.id === lnk.id ? { ...x, label: e.target.value } : x
+                                    )
+                                  )
+                                }
+                                placeholder="Button title"
+                                className="h-8.5 rounded-xl border px-3 text-xs focus:outline-none"
+                                style={{
+                                  backgroundColor: ui.surface,
+                                  borderColor: ui.border,
+                                  color: ui.text,
+                                }}
+                              />
+                              <input
+                                value={lnk.subtitle || ""}
+                                onChange={(e) =>
+                                  setHubLinks((prev) =>
+                                    prev.map((x) =>
+                                      x.id === lnk.id ? { ...x, subtitle: e.target.value } : x
+                                    )
+                                  )
+                                }
+                                placeholder="Subtitle (optional)"
+                                className="h-8.5 rounded-xl border px-3 text-xs focus:outline-none"
+                                style={{
+                                  backgroundColor: ui.surface,
+                                  borderColor: ui.border,
+                                  color: ui.text,
+                                }}
+                              />
+                            </div>
+
+                            {isGoogleRev ? (
+                              <div
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px]"
+                                style={{ backgroundColor: ui.surface, borderColor: ui.border }}
+                              >
+                                <span>
+                                  <strong>Connected:</strong> Opens your{" "}
+                                  <code className="font-mono" style={{ color: ui.accent }}>
+                                    Smart Review Dashboard (/r/{studioProduct.qr_short_code})
+                                  </code>{" "}
+                                  first!
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSection("google_reviews")}
+                                  className="cursor-pointer font-bold hover:underline"
+                                  style={{ color: ui.accent }}
+                                >
+                                  Configure Google Review Studio →
+                                </button>
+                              </div>
+                            ) : (
+                              <input
+                                value={lnk.url}
+                                onChange={(e) =>
+                                  setHubLinks((prev) =>
+                                    prev.map((x) =>
+                                      x.id === lnk.id ? { ...x, url: e.target.value } : x
+                                    )
+                                  )
+                                }
+                                placeholder={meta.placeholder}
+                                className="h-8.5 w-full rounded-xl border px-3 font-mono text-[11px] focus:outline-none"
+                                style={{
+                                  backgroundColor: ui.surface,
+                                  borderColor: ui.border,
+                                  color: ui.text,
+                                }}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                      <button
+                        type="button"
+                        disabled={savingHub}
+                        onClick={() => handleSavePortalHub(false)}
+                        className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-5 text-xs font-semibold"
+                        style={{
+                          backgroundColor: ui.surfaceAlt,
+                          borderColor: ui.borderStrong,
+                          color: ui.text,
+                        }}
+                      >
+                        Save Hub Only
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={savingHub}
+                        onClick={() => handleSavePortalHub(true)}
+                        className="bento-hero inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-5.5 text-xs font-semibold text-white"
+                      >
+                        Save &amp; Activate Hub on {studioProduct.product_code}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right 5 Cols: Live Mobile Hub Preview */}
+                <div className="lg:col-span-5">
+                  <div className="lg:sticky lg:top-24 space-y-2.5">
+                    <div className="flex items-center justify-between px-1 text-xs font-bold">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Smartphone className="h-4 w-4" style={{ color: ui.accent }} />
+                        Live Customer Preview
+                      </span>
+                    </div>
+                    <div className="mx-auto w-full max-w-[336px] rounded-[42px] border-[7px] border-[#18191d] bg-[#121317] p-[3px] shadow-2xl">
+                      <div className="h-[580px] overflow-y-auto rounded-[34px]">
+                        <HubView
+                          preview
+                          hub={{
+                            title: hubTitle || account.displayName,
+                            subtitle: hubSubtitle,
+                            badge_text: hubBadge,
+                            logo_url: null,
+                            theme: hubTheme,
+                            layout_style: hubLayout,
+                            links: hubLinks,
+                            footer_text: "Powered by TapSync",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

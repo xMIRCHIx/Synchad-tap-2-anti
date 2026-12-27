@@ -422,6 +422,40 @@ export function ProductDetailClient({
                 </div>
               )}
 
+              <div className="rounded-2xl border border-border bg-surface-muted/45 p-3.5 space-y-2">
+                <div className="text-xs font-semibold text-foreground">
+                  1-Click Connected Modules for {product.product_code}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseSeparate(false);
+                      setDestUrl(`${baseUrl.replace(/\/+$/, "")}/r/${product.qr_short_code}`);
+                      toast.info("Smart Review Page URL filled — click Save below to activate!");
+                    }}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-xs font-semibold text-foreground hover:border-accent hover:text-accent"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-accent" /> Use Smart Review Page (/r/{product.qr_short_code})
+                  </button>
+
+                  <Link
+                    href={`/hubs?productId=${product.id}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-xs font-semibold text-foreground hover:border-accent hover:text-accent"
+                  >
+                    <Link2 className="h-3.5 w-3.5 text-accent" />
+                    {(destUrl || "").includes("/h/") ? "Edit Linked Multi-Link Hub →" : "Attach / Build Link Hub →"}
+                  </Link>
+
+                  <Link
+                    href={`/portal-admin?productId=${product.id}&tab=profiles`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-xs font-semibold text-foreground hover:border-accent hover:text-accent"
+                  >
+                    <UserCheck className="h-3.5 w-3.5 text-accent" /> Client Login &amp; AI Review Setup →
+                  </Link>
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
                 <Button type="submit" variant="primary" loading={savingLinks}>
                   <Save className="h-4 w-4" /> Save &amp; Update Live Redirect

@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Check,
   CheckCircle2,
@@ -8,6 +10,7 @@ import {
   ExternalLink,
   Globe,
   KeyRound,
+  Link2,
   MessageSquareWarning,
   Plus,
   RefreshCw,
@@ -106,6 +109,7 @@ export function PortalAdminClient({
   baseUrl: string;
   tableMissing: boolean;
 }) {
+  const searchParams = useSearchParams();
   const [tab, setTab] = React.useState<"logins" | "reviews" | "profiles">("logins");
   const [accounts, setAccounts] = React.useState<AccountRow[]>(initialAccounts);
   const [reviews, setReviews] = React.useState<ReviewRow[]>(initialReviews);
@@ -148,6 +152,26 @@ export function PortalAdminClient({
   const [autofilling, setAutofilling] = React.useState(false);
 
   const activeProfile = profiles.find((pr) => pr.product_id === editProdId) ?? null;
+
+  // Support deep-linking from Link Hubs or Products (?productId=...&tab=profiles)
+  React.useEffect(() => {
+    const qp = searchParams.get("productId");
+    const qt = searchParams.get("tab");
+    if (qp && products.some((p) => p.id === qp)) {
+      setEditProdId(qp);
+      setProductId(qp);
+      const prod = products.find((p) => p.id === qp);
+      if (prod) {
+        setLoginId(prod.product_code.toLowerCase());
+        setDisplayName(prod.name);
+      }
+      if (qt === "profiles" || qt === "logins" || qt === "reviews") {
+        setTab(qt);
+      } else {
+        setTab("profiles");
+      }
+    }
+  }, [searchParams, products]);
 
   React.useEffect(() => {
     if (!selectedProd) return;
@@ -295,13 +319,20 @@ export function PortalAdminClient({
         return;
       }
       if (activateOnCard) {
-        const helperUrl = `${baseUrl.replace(/\/+$/, "")}/r/${selectedProd.qr_short_code}`;
-        const urlRes = await adminActivateReviewHelperOnCardAction(selectedProd.id, helperUrl);
-        if (urlRes.error) {
-          toast.error(urlRes.error);
-          return;
+        const isCurrentlyOnHub = (selectedProd.destination_url || "").includes("/h/");
+        if (isCurrentlyOnHub) {
+          toast.success(
+            `Saved! ${selectedProd.product_code} is linked to a Smart Link Hub — its Google Review button already opens /r/${selectedProd.qr_short_code} first!`
+          );
+        } else {
+          const helperUrl = `${baseUrl.replace(/\/+$/, "")}/r/${selectedProd.qr_short_code}`;
+          const urlRes = await adminActivateReviewHelperOnCardAction(selectedProd.id, helperUrl);
+          if (urlRes.error) {
+            toast.error(urlRes.error);
+            return;
+          }
+          toast.success(`Review Helper activated on ${selectedProd.product_code}!`);
         }
-        toast.success(`Review Helper activated on ${selectedProd.product_code}!`);
       } else {
         toast.success("Review Helper profile saved!");
       }
@@ -737,6 +768,33 @@ export function PortalAdminClient({
 
           {selectedProd && (
             <>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/45 px-3.5 py-2.5 text-xs">
+                <span className="text-muted">
+                  Current card target:{" "}
+                  <strong className="font-mono text-foreground">
+                    {selectedProd.destination_url || "Not set"}
+                  </strong>
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/hubs?productId=${selectedProd.id}`}
+                    className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    {(selectedProd.destination_url || "").includes("/h/")
+                      ? "Edit Linked Smart Hub →"
+                      : "Create / Link Multi-Link Hub →"}
+                  </Link>
+                  <span className="text-muted">·</span>
+                  <Link
+                    href={`/products/${selectedProd.id}`}
+                    className="font-semibold text-muted hover:text-foreground hover:underline"
+                  >
+                    Card Studio →
+                  </Link>
+                </div>
+              </div>
+
               <div className="rounded-xl border border-accent/25 bg-accent-soft/40 p-3.5 space-y-2">
                 <Label className="mb-0 flex items-center gap-1.5">
                   <Globe className="h-3.5 w-3.5 text-accent" />

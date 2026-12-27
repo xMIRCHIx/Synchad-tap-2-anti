@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -19,6 +21,7 @@ import {
   Sparkles,
   Star,
   Trash2,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, Input, Label, Select, Switch } from "@/components/ui/primitives";
@@ -101,9 +104,11 @@ export function HubsClient({
   baseUrl: string;
   tableMissing: boolean;
 }) {
+  const searchParams = useSearchParams();
   const [hubs, setHubs] = React.useState<SmartHub[]>(initialHubs);
   const [editingId, setEditingId] = React.useState<string | null>(initialHubs[0]?.id ?? null);
   const [isCreating, setIsCreating] = React.useState(initialHubs.length === 0);
+  const [productList, setProductList] = React.useState<MiniProduct[]>(products);
 
   // Form state
   const [title, setTitle] = React.useState(initialHubs[0]?.title ?? "");
@@ -130,6 +135,46 @@ export function HubsClient({
   const activeHub = hubs.find((h) => h.id === editingId) ?? null;
   const effectiveSlug = sanitizeHubSlug(slug || title || "your-shop");
   const publicUrl = buildHubPublicUrl(effectiveSlug || "your-shop", baseUrl);
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+
+  // Products currently pointing to the active hub
+  const linkedProducts = React.useMemo(() => {
+    const slugToCheck = activeHub?.slug || effectiveSlug;
+    if (!slugToCheck) return [];
+    return productList.filter((p) =>
+      (p.destination_url || "").toLowerCase().includes(`/h/${slugToCheck.toLowerCase()}`)
+    );
+  }, [productList, activeHub, effectiveSlug]);
+
+  // Honor ?productId=... deep links from Products / Client Portal Admin
+  React.useEffect(() => {
+    const qProdId = searchParams.get("productId");
+    const qSlug = searchParams.get("slug");
+    if (qSlug) {
+      const found = hubs.find((h) => h.slug.toLowerCase() === qSlug.toLowerCase());
+      if (found) loadHubIntoForm(found);
+    } else if (qProdId) {
+      const prod = productList.find((p) => p.id === qProdId);
+      if (prod) {
+        const match = hubs.find((h) =>
+          (prod.destination_url || "").toLowerCase().includes(`/h/${h.slug.toLowerCase()}`)
+        );
+        if (match) {
+          loadHubIntoForm(match);
+        } else {
+          startNewHub();
+          setTitle(prod.name);
+          setSlug(sanitizeHubSlug(`${prod.product_code}-${prod.name}`));
+          setAttachProductId(prod.id);
+          const helperUrl = `${cleanBase}/r/${prod.qr_short_code}`;
+          setLinks((prev) =>
+            prev.map((l) => (l.type === "google_review" ? { ...l, url: helperUrl } : l))
+          );
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   function loadHubIntoForm(hub: SmartHub) {
     setEditingId(hub.id);
@@ -278,6 +323,25 @@ export function HubsClient({
         const exists = prev.some((h) => h.id === saved.id);
         return exists ? prev.map((h) => (h.id === saved.id ? saved : h)) : [saved, ...prev];
       });
+      // If a card was pre-selected while creating a new hub, attach it immediately too!
+      if (attachProductId) {
+        const att = await attachHubToProductAction(attachProductId, saved.slug);
+        if (!att.error && att.hubUrl) {
+          setProductList((prev) =>
+            prev.map((p) =>
+              p.id === attachProductId ? { ...p, destination_url: att.hubUrl! } : p
+            )
+          );
+          toast.success(`Hub saved & linked to ${att.productCode} (Google Review → Smart Dashboard)!`);
+          loadHubIntoForm({
+            ...saved,
+            links: saved.links.map((l) =>
+              l.type === "google_review" && att.helperUrl ? { ...l, url: att.helperUrl } : l
+            ),
+          });
+          return;
+        }
+      }
       loadHubIntoForm(saved);
       toast.success(`Saved! Live at /h/${saved.slug}`);
     } finally {
@@ -361,7 +425,21 @@ export function HubsClient({
         toast.error(res.error);
         return;
       }
-      toast.success(`${res.productCode} QR & NFC now open /h/${activeHub.slug}!`);
+      toast.success(
+        `${res.productCode} QR & NFC now open /h/${activeHub.slug} — Google Review button auto-routed to Smart Review Dashboard!`
+      );
+      if (res.hubUrl) {
+        setProductList((prev) =>
+          prev.map((p) =>
+            p.id === attachProductId ? { ...p, destination_url: res.hubUrl! } : p
+          )
+        );
+      }
+      if (res.helperUrl) {
+        setLinks((prev) =>
+          prev.map((l) => (l.type === "google_review" ? { ...l, url: res.helperUrl! } : l))
+        );
+      }
       setAttachProductId("");
     } finally {
       setAttaching(false);
@@ -508,33 +586,55 @@ export function HubsClient({
                 </div>
               </div>
 
-              {products.length > 0 && (
-                <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center">
-                  <span className="shrink-0 text-[11px] font-medium text-muted">
-                    Attach to existing product (keeps scan/tap analytics):
-                  </span>
-                  <div className="flex flex-1 gap-2">
-                    <Select
-                      value={attachProductId}
-                      onChange={(e) => setAttachProductId(e.target.value)}
-                      className="h-8 flex-1 text-xs"
-                    >
-                      <option value="">Pick product (TS-0001…)</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.product_code} · {p.name}
-                        </option>
+              {productList.length > 0 && (
+                <div className="space-y-2.5 border-t border-border/70 pt-3">
+                  {linkedProducts.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-semibold text-accent">Linked NFC/QR Stand:</span>
+                      {linkedProducts.map((lp) => (
+                        <span
+                          key={lp.id}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold"
+                        >
+                          {lp.product_code}
+                          <Link
+                            href={`/portal-admin?productId=${lp.id}`}
+                            className="inline-flex items-center gap-0.5 font-sans text-[11px] text-accent hover:underline"
+                          >
+                            · Portal &amp; Review Setup →
+                          </Link>
+                        </span>
                       ))}
-                    </Select>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={!attachProductId}
-                      loading={attaching}
-                      onClick={handleAttachToProduct}
-                    >
-                      <Link2 className="h-3.5 w-3.5" /> Link
-                    </Button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <span className="shrink-0 text-[11px] font-medium text-muted">
+                      Attach to NFC/QR card (auto-links Google Review → Smart Review Dashboard):
+                    </span>
+                    <div className="flex flex-1 gap-2">
+                      <Select
+                        value={attachProductId}
+                        onChange={(e) => setAttachProductId(e.target.value)}
+                        className="h-8.5 flex-1 text-xs"
+                      >
+                        <option value="">Pick product (TS-0001…)</option>
+                        {productList.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.product_code} · {p.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={!attachProductId}
+                        loading={attaching}
+                        onClick={handleAttachToProduct}
+                      >
+                        <Link2 className="h-3.5 w-3.5" /> Link Card
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -815,6 +915,59 @@ export function HubsClient({
                       placeholder={meta.placeholder}
                       className="h-8 font-mono text-[11px]"
                     />
+                    {item.type === "google_review" && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent-soft/50 px-3 py-2 text-[11px]">
+                        <span className="text-foreground">
+                          {linkedProducts[0] ? (
+                            <>
+                              <strong>Smart Review Dashboard Active:</strong> Clicking{" "}
+                              <em>{item.label || "Google Review"}</em> opens{" "}
+                              <code className="font-mono text-accent">
+                                /r/{linkedProducts[0].qr_short_code}
+                              </code>{" "}
+                              first (1–3★ private · 4–5★ AI review + Google)!
+                            </>
+                          ) : (
+                            <>
+                              <strong>Tip:</strong> Attach this hub to an NFC/QR card above (or pick a card →) so clicking Google Review opens your Smart Review Dashboard first!
+                            </>
+                          )}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {linkedProducts[0] ? (
+                            <Link
+                              href={`/portal-admin?productId=${linkedProducts[0].id}&tab=profiles`}
+                              className="inline-flex h-7 items-center gap-1 rounded-full bg-accent px-2.5 text-[10.5px] font-semibold text-white hover:opacity-90"
+                            >
+                              <UserCheck className="h-3 w-3" /> Edit Review &amp; Google Link
+                            </Link>
+                          ) : (
+                            <select
+                              value=""
+                              onChange={(e) => {
+                                const prod = productList.find((p) => p.id === e.target.value);
+                                if (!prod) return;
+                                setAttachProductId(prod.id);
+                                updateLink(item.id, {
+                                  url: `${cleanBase}/r/${prod.qr_short_code}`,
+                                });
+                                toast.success(
+                                  `Linked to ${prod.product_code} Smart Review Page (/r/${prod.qr_short_code})!`
+                                );
+                              }}
+                              className="h-7 rounded-full border border-border-strong bg-surface px-2.5 text-[11px] font-semibold text-foreground"
+                            >
+                              <option value="">Use Card&apos;s Smart Review Page…</option>
+                              {productList.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.product_code} · {p.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     {item.type === "upi" && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-indigo-500/35 bg-indigo-500/5 px-2.5 py-2">
                         <div className="flex items-center gap-2 min-w-0">

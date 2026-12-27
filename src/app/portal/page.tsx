@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { PortalDashboardClient } from "@/components/portal/portal-dashboard-client";
 import { getPublicBaseUrl } from "@/lib/utils";
 import type { ReviewLanguage } from "@/lib/review-generator";
+import type { SmartHub } from "@/lib/smart-hubs";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export default async function PortalPage() {
   const prodList = products ?? [];
   const prodIds = prodList.map((p) => p.id);
 
-  const [profilesRes, reviewsRes] =
+  const [profilesRes, reviewsRes, hubsRes] =
     prodIds.length > 0
       ? await Promise.all([
           supabase.from("review_profiles").select("*").in("product_id", prodIds),
@@ -51,8 +52,18 @@ export default async function PortalPage() {
             .in("product_id", prodIds)
             .order("created_at", { ascending: false })
             .limit(200),
+          supabase.from("smart_hubs").select("*").order("created_at", { ascending: false }),
         ])
-      : [{ data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: [] }];
+
+  // Filter hubs strictly to those belonging to this owner's cards (linked by destination_url or product_code slug prefix)
+  const ownedHubs = ((hubsRes.data ?? []) as SmartHub[]).filter((h) =>
+    prodList.some(
+      (p) =>
+        (p.destination_url || "").toLowerCase().includes(`/h/${h.slug.toLowerCase()}`) ||
+        h.slug.toLowerCase().startsWith(p.product_code.toLowerCase())
+    )
+  );
 
   return (
     <PortalDashboardClient
@@ -62,6 +73,7 @@ export default async function PortalPage() {
         accountType: acc.account_type,
       }}
       products={prodList}
+      initialHubs={ownedHubs}
       profiles={(profilesRes.data ?? []).map((pr) => {
         const rawKey = typeof pr.gemini_api_key === "string" ? pr.gemini_api_key.trim() : "";
         return {

@@ -16,6 +16,15 @@ import {
 import { sanitizeRedirectUrl } from "@/lib/validators";
 import { generateSmartReview, getCategoryMeta, type ReviewLanguage } from "@/lib/review-generator";
 import { analyzeBusinessWebsite } from "@/lib/website-autofill";
+import {
+  buildHubPublicUrl,
+  sanitizeHubSlug,
+  type HubLayoutStyle,
+  type HubLinkItem,
+  type HubThemeId,
+  type SmartHub,
+} from "@/lib/smart-hubs";
+import { getPublicBaseUrl } from "@/lib/utils";
 
 /* ============================================================
  * PORTAL LOGIN / LOGOUT
@@ -405,6 +414,187 @@ export async function portalChangeOwnAccountAction(input: {
   revalidatePath("/portal");
   revalidatePath("/portal-admin");
   return { ok: true, displayName: nextDisplay };
+}
+
+/**
+ * Allows the logged-in business owner to create/edit a Smart Link Hub for their own card,
+ * automatically wiring any Google Review button inside the hub to `/r/[qr_short_code]`
+ * so 1-3★ stays private in their inbox and 4-5★ generates AI reviews + opens Google!
+ */
+export async function portalSaveCardSmartHubAction(input: {
+  productId: string;
+  hubId?: string;
+  title: string;
+  subtitle?: string;
+  badge_text?: string;
+  theme: HubThemeId;
+  layout_style: HubLayoutStyle;
+  links: HubLinkItem[];
+  activateOnCard: boolean;
+}): Promise<{ hub?: SmartHub; destinationUrl?: string; error?: string }> {
+  const check = await assertPortalOwnsProduct(input.productId);
+  if ("error" in check) return { error: check.error };
+  const { product, supabase } = check;
+
+  const title = input.title.trim();
+  if (!title) return { error: "Enter your shop / brand name." };
+
+  const baseUrl = getPublicBaseUrl().replace(/\/+$/, "");
+  const helperUrl = `${baseUrl}/r/${product.qr_short_code}`;
+
+  // Capture any raw Google Review URL the client typed into the Google Review button,
+  // save it to review_profiles, and route the hub button through /r/[qr_short_code]
+  let capturedGoogleUrl: string | null = null;
+  const cleanedLinks: HubLinkItem[] = (input.links || [])
+    .map((l, idx) => {
+      const rawUrl = String(l.url || "").trim();
+      if (l.type === "google_review") {
+        if (rawUrl && !rawUrl.includes("/r/")) {
+          capturedGoogleUrl = rawUrl;
+        }
+        return {
+          id: String(l.id || `lnk-${idx}-${Date.now()}`),
+          type: l.type,
+          label: String(l.label || "Rate us on Google").trim(),
+          subtitle: String(l.subtitle || "").trim() || undefined,
+          url: helperUrl,
+          highlight: Boolean(l.highlight),
+        };
+      }
+      return {
+        id: String(l.id || `lnk-${idx}-${Date.now()}`),
+        type: l.type,
+        label: String(l.label || "").trim(),
+        subtitle: String(l.subtitle || "").trim() || undefined,
+        url: rawUrl,
+        highlight: Boolean(l.highlight),
+        qr_image_url:
+          l.type === "upi" && l.qr_image_url?.trim() ? l.qr_image_url.trim() : undefined,
+      };
+    })
+    .filter(
+      (l) =>
+        l.label.length > 0 &&
+        (l.url.length > 0 ||
+          l.type === "google_review" ||
+          (l.type === "upi" && Boolean(l.qr_image_url)))
+    );
+
+  // Sync review_profiles if a raw Google URL was pasted
+  if (capturedGoogleUrl) {
+    const normalized = /^https?:\/\//i.test(capturedGoogleUrl)
+      ? capturedGoogleUrl
+      : `https://${capturedGoogleUrl}`;
+    const safeG = sanitizeRedirectUrl(normalized);
+    if (safeG) {
+      const { data: existingProf } = await supabase
+        .from("review_profiles")
+        .select("product_id, google_review_url")
+        .eq("product_id", product.id)
+        .maybeSingle();
+      if (!existingProf) {
+        await supabase.from("review_profiles").insert({
+          product_id: product.id,
+          enabled: true,
+          business_name: title,
+          category: "general",
+          google_review_url: safeG,
+        });
+      } else if (!existingProf.google_review_url) {
+        await supabase
+          .from("review_profiles")
+          .update({ google_review_url: safeG })
+          .eq("product_id", product.id);
+      }
+    }
+  }
+
+  // Verify ownership if editing an existing hub
+  let targetHubId: string | null = null;
+  let targetSlug = sanitizeHubSlug(`${product.product_code}-${title}`);
+  if (!targetSlug || targetSlug.length < 3) {
+    targetSlug = sanitizeHubSlug(`hub-${product.product_code}`);
+  }
+
+  if (input.hubId) {
+    const { data: existingHub } = await supabase
+      .from("smart_hubs")
+      .select("id, slug")
+      .eq("id", input.hubId)
+      .maybeSingle();
+    if (
+      existingHub &&
+      ((product.destination_url || "").toLowerCase().includes(`/h/${existingHub.slug.toLowerCase()}`) ||
+        existingHub.slug.toLowerCase().startsWith(product.product_code.toLowerCase()))
+    ) {
+      targetHubId = existingHub.id;
+      targetSlug = existingHub.slug;
+    }
+  }
+
+  // Also check if a hub with the card's deterministic slug prefix already exists
+  if (!targetHubId) {
+    const { data: byPrefix } = await supabase
+      .from("smart_hubs")
+      .select("id, slug")
+      .ilike("slug", `${product.product_code.toLowerCase()}%`)
+      .limit(1)
+      .maybeSingle();
+    if (byPrefix) {
+      targetHubId = byPrefix.id;
+      targetSlug = byPrefix.slug;
+    }
+  }
+
+  const payload = {
+    slug: targetSlug,
+    title,
+    subtitle: input.subtitle?.trim() || null,
+    badge_text: input.badge_text?.trim() || "Verified Business",
+    theme: input.theme,
+    layout_style: input.layout_style,
+    links: cleanedLinks,
+    footer_text: "Powered by TapSync",
+    is_active: true,
+  };
+
+  let savedHub: SmartHub | null = null;
+  if (targetHubId) {
+    const { data, error } = await supabase
+      .from("smart_hubs")
+      .update(payload)
+      .eq("id", targetHubId)
+      .select("*")
+      .single();
+    if (error) return { error: error.message };
+    savedHub = data as SmartHub;
+  } else {
+    const { data, error } = await supabase
+      .from("smart_hubs")
+      .insert(payload)
+      .select("*")
+      .single();
+    if (error) return { error: error.message };
+    savedHub = data as SmartHub;
+  }
+
+  let destinationUrl = product.destination_url ?? undefined;
+  if (input.activateOnCard && savedHub) {
+    const hubPublicUrl = buildHubPublicUrl(savedHub.slug, baseUrl);
+    await supabase
+      .from("products")
+      .update({ destination_url: hubPublicUrl, use_separate_urls: false })
+      .eq("id", product.id);
+    invalidateRedirectCache(product.qr_short_code);
+    invalidateRedirectCache(product.nfc_short_code);
+    destinationUrl = hubPublicUrl;
+  }
+
+  revalidatePath("/portal");
+  revalidatePath("/hubs");
+  revalidatePath(`/h/${savedHub.slug}`);
+  revalidatePath("/products");
+  return { hub: savedHub, destinationUrl };
 }
 
 /* ============================================================

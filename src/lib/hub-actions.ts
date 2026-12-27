@@ -57,7 +57,9 @@ export async function saveSmartHubAction(input: SaveSmartHubInput): Promise<{
     .filter(
       (l) =>
         l.label.length > 0 &&
-        (l.url.length > 0 || (l.type === "upi" && Boolean(l.qr_image_url)))
+        (l.url.length > 0 ||
+          l.type === "google_review" ||
+          (l.type === "upi" && Boolean(l.qr_image_url)))
     );
 
   const payload = {
@@ -131,20 +133,82 @@ export async function deleteSmartHubAction(id: string, slug: string) {
 /**
  * Points an existing TapSync product's destination URL directly at a Smart Hub
  * so BOTH its printed QR (/q/[code]) and NFC chip (/n/[code]) open the hub
- * while keeping full scan/tap analytics!
+ * while keeping full scan/tap analytics — AND automatically links any Google Review
+ * button inside the hub to that card's Smart Review Helper (/r/[code]), migrating
+ * any raw Google Review URL into review_profiles.google_review_url so 1-3★ stays
+ * private and 4-5★ opens Google!
  */
 export async function attachHubToProductAction(productId: string, slug: string) {
   await requireAdmin();
   const supabase = createSupabaseAdminClient();
-  const hubUrl = buildHubPublicUrl(slug, getPublicBaseUrl());
+  const baseUrl = getPublicBaseUrl().replace(/\/+$/, "");
+  const hubUrl = buildHubPublicUrl(slug, baseUrl);
 
-  const { data: prod, error: fetchErr } = await supabase
-    .from("products")
-    .select("id, product_code, destination_url, qr_short_code, nfc_short_code")
-    .eq("id", productId)
-    .maybeSingle();
+  const [{ data: prod, error: fetchErr }, { data: hubRow }] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id, product_code, name, destination_url, qr_short_code, nfc_short_code")
+      .eq("id", productId)
+      .maybeSingle(),
+    supabase
+      .from("smart_hubs")
+      .select("id, slug, title, links")
+      .eq("slug", slug)
+      .maybeSingle(),
+  ]);
 
   if (fetchErr || !prod) return { error: "Product not found." };
+
+  const helperUrl = `${baseUrl}/r/${prod.qr_short_code}`;
+
+  // Auto-wire Google Review link inside the hub -> /r/[qr_short_code]
+  if (hubRow && Array.isArray(hubRow.links)) {
+    const rawLinks = hubRow.links as HubLinkItem[];
+    let rawGoogleUrlToSave: string | null = null;
+    let hubLinksChanged = false;
+
+    const updatedLinks = rawLinks.map((lnk) => {
+      if (lnk.type !== "google_review") return lnk;
+      const current = (lnk.url || "").trim();
+      if (current && !current.includes("/r/")) {
+        rawGoogleUrlToSave = current;
+      }
+      if (current !== helperUrl) {
+        hubLinksChanged = true;
+        return { ...lnk, url: helperUrl };
+      }
+      return lnk;
+    });
+
+    if (hubLinksChanged) {
+      await supabase
+        .from("smart_hubs")
+        .update({ links: updatedLinks })
+        .eq("id", hubRow.id);
+    }
+
+    // Ensure review_profiles exists for this product and store raw Google Review link if captured
+    const { data: existingProf } = await supabase
+      .from("review_profiles")
+      .select("product_id, google_review_url")
+      .eq("product_id", prod.id)
+      .maybeSingle();
+
+    if (!existingProf) {
+      await supabase.from("review_profiles").insert({
+        product_id: prod.id,
+        enabled: true,
+        business_name: hubRow.title || prod.name,
+        category: "general",
+        google_review_url: rawGoogleUrlToSave,
+      });
+    } else if (rawGoogleUrlToSave && !existingProf.google_review_url) {
+      await supabase
+        .from("review_profiles")
+        .update({ google_review_url: rawGoogleUrlToSave })
+        .eq("product_id", prod.id);
+    }
+  }
 
   const { error } = await supabase
     .from("products")
@@ -157,6 +221,10 @@ export async function attachHubToProductAction(productId: string, slug: string) 
   invalidateRedirectCache(prod.nfc_short_code);
   revalidatePath("/products");
   revalidatePath(`/products/${productId}`);
+  revalidatePath("/hubs");
+  revalidatePath(`/h/${slug}`);
+  revalidatePath("/portal-admin");
+  revalidatePath("/portal");
   revalidatePath("/");
-  return { ok: true, productCode: prod.product_code, hubUrl };
+  return { ok: true, productCode: prod.product_code, hubUrl, helperUrl };
 }
