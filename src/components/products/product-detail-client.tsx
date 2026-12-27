@@ -45,6 +45,7 @@ import {
   updateProductDestinationAction,
   updateProductDetailsAction,
 } from "@/lib/actions";
+import { adminSaveProductGoogleReviewUrlAction } from "@/lib/portal-actions";
 import {
   DEFAULT_QR_CONFIG,
   PAYMENT_STATUS_META,
@@ -79,6 +80,7 @@ export function ProductDetailClient({
   series,
   events,
   history,
+  initialGoogleReviewUrl = "",
   settings,
   baseUrl,
 }: {
@@ -88,6 +90,7 @@ export function ProductDetailClient({
   series: AnalyticsSeriesPoint[];
   events: ScanEvent[];
   history: UrlChangeLog[];
+  initialGoogleReviewUrl?: string;
   settings: WorkspaceSettings;
   baseUrl: string;
 }) {
@@ -104,6 +107,15 @@ export function ProductDetailClient({
   const [qrUrl, setQrUrl] = React.useState(product.qr_url || "");
   const [nfcUrl, setNfcUrl] = React.useState(product.nfc_url || "");
   const [savingLinks, setSavingLinks] = React.useState(false);
+
+  // Smart Review helper link + final Google Review destination URL
+  const smartReviewUrl = `${baseUrl.replace(/\/+$/, "")}/r/${product.qr_short_code}`;
+  const [googleReviewUrl, setGoogleReviewUrl] = React.useState(initialGoogleReviewUrl);
+  const [savedGoogleUrl, setSavedGoogleUrl] = React.useState(initialGoogleReviewUrl);
+  const [showGoogleBox, setShowGoogleBox] = React.useState(
+    Boolean(initialGoogleReviewUrl) || (product.destination_url || "").includes("/r/")
+  );
+  const [savingGoogleUrl, setSavingGoogleUrl] = React.useState(false);
 
   // CRM & Financials state
   const [name, setName] = React.useState(product.name);
@@ -142,6 +154,21 @@ export function ProductDetailClient({
     }
   }
 
+  async function handleSaveGoogleUrlOnly() {
+    setSavingGoogleUrl(true);
+    const res = await adminSaveProductGoogleReviewUrlAction(product.id, googleReviewUrl, name);
+    setSavingGoogleUrl(false);
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      const next = res.google_review_url || "";
+      setGoogleReviewUrl(next);
+      setSavedGoogleUrl(next);
+      toast.success(next ? "Google Review link saved for Smart Review page!" : "Google Review link cleared");
+      router.refresh();
+    }
+  }
+
   async function handleSaveLinks(e: React.FormEvent) {
     e.preventDefault();
     setSavingLinks(true);
@@ -152,12 +179,28 @@ export function ProductDetailClient({
       nfc_url: nfcUrl,
       status,
     });
-    setSavingLinks(false);
-    if (res.error) toast.error(res.error);
-    else {
-      toast.success("Destination updated — live instantly on next scan/tap!");
-      router.refresh();
+    if (res.error) {
+      setSavingLinks(false);
+      toast.error(res.error);
+      return;
     }
+
+    // Also auto-sync inline Google Review URL if modified
+    if (googleReviewUrl.trim() !== savedGoogleUrl.trim()) {
+      const gRes = await adminSaveProductGoogleReviewUrlAction(product.id, googleReviewUrl, name);
+      if (gRes.error) {
+        setSavingLinks(false);
+        toast.error(gRes.error);
+        return;
+      }
+      const next = gRes.google_review_url || "";
+      setGoogleReviewUrl(next);
+      setSavedGoogleUrl(next);
+    }
+
+    setSavingLinks(false);
+    toast.success("Destination updated — live instantly on next scan/tap!");
+    router.refresh();
   }
 
   async function handleSaveCrm(e: React.FormEvent) {
@@ -422,21 +465,57 @@ export function ProductDetailClient({
                 </div>
               )}
 
-              <div className="rounded-2xl border border-border bg-surface-muted/45 p-3.5 space-y-2">
-                <div className="text-xs font-semibold text-foreground">
-                  1-Click Connected Modules for {product.product_code}
+              <div className="rounded-2xl border border-border bg-surface-muted/45 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-semibold text-foreground">
+                    1-Click Connected Modules for {product.product_code}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <CopyIconButton
+                      value={smartReviewUrl}
+                      label="Smart Review link"
+                      className="h-7 w-7 rounded-full border border-border bg-surface"
+                    />
+                    <a
+                      href={smartReviewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Preview Smart Review Dashboard (/r/)"
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-surface px-2.5 text-[11px] font-medium text-muted hover:text-foreground"
+                    >
+                      Test /r/ <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setUseSeparate(false);
-                      setDestUrl(`${baseUrl.replace(/\/+$/, "")}/r/${product.qr_short_code}`);
-                      toast.info("Smart Review Page URL filled — click Save below to activate!");
+                      setDestUrl(smartReviewUrl);
+                      setShowGoogleBox(true);
+                      toast.info("Smart Review Page URL filled — add Google Review link below & Save!");
                     }}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-xs font-semibold text-foreground hover:border-accent hover:text-accent"
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+                      (destUrl || "").includes(`/r/${product.qr_short_code}`)
+                        ? "border-accent bg-accent-soft text-accent"
+                        : "border-border-strong bg-surface text-foreground hover:border-accent hover:text-accent"
+                    }`}
                   >
                     <Sparkles className="h-3.5 w-3.5 text-accent" /> Use Smart Review Page (/r/{product.qr_short_code})
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowGoogleBox((v) => !v)}
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+                      savedGoogleUrl
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "border-border-strong bg-surface text-foreground hover:border-accent hover:text-accent"
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {savedGoogleUrl ? "Google Review Link ✓" : "Set Google Review Link"}
                   </button>
 
                   <Link
@@ -454,6 +533,38 @@ export function ProductDetailClient({
                     <UserCheck className="h-3.5 w-3.5 text-accent" /> Client Login &amp; AI Review Setup →
                   </Link>
                 </div>
+
+                {showGoogleBox && (
+                  <div className="space-y-2 rounded-xl border border-accent/25 bg-accent-soft/50 p-3">
+                    <label
+                      htmlFor="product-google-review-url"
+                      className="block text-[11px] font-semibold text-foreground"
+                    >
+                      Final Destination Google Review URL (opened after 4–5★ rating on /r/{product.qr_short_code}):
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        id="product-google-review-url"
+                        value={googleReviewUrl}
+                        onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                        placeholder="https://g.page/r/.../review  OR  https://search.google.com/local/writereview?placeid=..."
+                        className="h-8.5 flex-1 bg-surface font-mono text-[11px]"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        loading={savingGoogleUrl}
+                        onClick={handleSaveGoogleUrlOnly}
+                        className="h-8.5 shrink-0 px-3 text-xs"
+                      >
+                        <Save className="h-3.5 w-3.5" /> Save Google Link
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-muted">
+                      Step 1: <code className="font-mono text-accent">/r/{product.qr_short_code}</code> (1–3★ private feedback) → Step 2: 4–5★ opens the Google Review link above.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">

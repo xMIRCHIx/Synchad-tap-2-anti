@@ -30,6 +30,7 @@ export default async function ProductDetailPage({
     seriesRes,
     eventsRes,
     historyRes,
+    reviewProfileRes,
   ] = await Promise.all([
     getWorkspaceSettings(),
     supabase
@@ -55,6 +56,11 @@ export default async function ProductDetailPage({
       .eq("product_id", id)
       .order("changed_at", { ascending: false })
       .limit(30),
+    supabase
+      .from("review_profiles")
+      .select("google_review_url")
+      .eq("product_id", id)
+      .maybeSingle(),
   ]);
 
   if (error || !product) notFound();
@@ -67,6 +73,7 @@ export default async function ProductDetailPage({
       series={(seriesRes.data ?? []) as AnalyticsSeriesPoint[]}
       events={(eventsRes.data ?? []) as ScanEvent[]}
       history={(historyRes.data ?? []) as UrlChangeLog[]}
+      initialGoogleReviewUrl={(reviewProfileRes.data?.google_review_url as string | null) ?? ""}
       settings={settings}
       baseUrl={getPublicBaseUrl()}
     />

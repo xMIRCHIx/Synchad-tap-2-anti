@@ -993,6 +993,65 @@ export async function adminDeleteReviewAction(reviewId: string) {
   return { ok: true };
 }
 
+export async function adminSaveProductGoogleReviewUrlAction(
+  productId: string,
+  rawGoogleUrl: string,
+  fallbackBusinessName?: string
+) {
+  await requireAdmin();
+  const trimmed = (rawGoogleUrl || "").trim();
+  let safeGoogleUrl: string | null = null;
+  if (trimmed) {
+    const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    safeGoogleUrl = sanitizeRedirectUrl(normalized);
+    if (!safeGoogleUrl) {
+      return { error: "Enter a valid Google Review URL (https://g.page/r/... or writereview?placeid=...)." };
+    }
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const [{ data: existing }, { data: prod }] = await Promise.all([
+    supabase
+      .from("review_profiles")
+      .select("product_id")
+      .eq("product_id", productId)
+      .maybeSingle(),
+    supabase
+      .from("products")
+      .select("qr_short_code, name")
+      .eq("id", productId)
+      .maybeSingle(),
+  ]);
+
+  if (existing) {
+    const { error } = await supabase
+      .from("review_profiles")
+      .update({ google_review_url: safeGoogleUrl, enabled: true })
+      .eq("product_id", productId);
+    if (error) return { error: error.message };
+  } else {
+    const { error } = await supabase.from("review_profiles").insert({
+      product_id: productId,
+      enabled: true,
+      business_name: (fallbackBusinessName || prod?.name || "Business").trim(),
+      category: "general",
+      highlights: [],
+      language: "english",
+      google_review_url: safeGoogleUrl,
+    });
+    if (error) return { error: error.message };
+  }
+
+  revalidatePath(`/products/${productId}`);
+  revalidatePath("/portal-admin");
+  revalidatePath("/portal");
+  revalidatePath("/hubs");
+  if (prod?.qr_short_code) {
+    revalidatePath(`/r/${prod.qr_short_code}`);
+  }
+  return { ok: true, google_review_url: safeGoogleUrl };
+}
+
 export async function adminActivateReviewHelperOnCardAction(
   productId: string,
   helperUrl: string
