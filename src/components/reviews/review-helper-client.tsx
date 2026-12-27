@@ -3,16 +3,34 @@
 import * as React from "react";
 import {
   ArrowUpRight,
+  BadgeCheck,
+  Building2,
+  CakeSlice,
+  Camera,
+  Car,
   Check,
   CheckCircle2,
   Copy,
+  Dumbbell,
   ExternalLink,
+  Gem,
+  GraduationCap,
+  Laptop,
   MessageSquareHeart,
   Moon,
+  PawPrint,
   RefreshCw,
+  Scissors,
   Send,
+  ShoppingBag,
+  Smartphone,
+  Sofa,
+  Sparkles,
   Star,
+  Stethoscope,
+  Store,
   Sun,
+  Utensils,
 } from "lucide-react";
 import {
   LOW_RATING_TAGS,
@@ -42,6 +60,122 @@ const STAR_LABELS: Record<number, { title: string; sub: string }> = {
   4: { title: "Great visit!", sub: "Tap below to copy & post your review on Google" },
   5: { title: "Loved it!", sub: "Thank you! Copy & post on Google in one tap" },
 };
+
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  clothing_store: ShoppingBag,
+  photo_studio: Camera,
+  cafe_restaurant: Utensils,
+  bakery_sweets: CakeSlice,
+  salon_spa: Scissors,
+  makeup_artist: Sparkles,
+  clinic_dental: Stethoscope,
+  hotel_resort: Building2,
+  gym_fitness: Dumbbell,
+  jewelry_optical: Gem,
+  computer_shop: Laptop,
+  mobile_tech: Smartphone,
+  electronics_furniture: Sofa,
+  retail_boutique: ShoppingBag,
+  pet_shop: PawPrint,
+  auto_service: Car,
+  coaching_education: GraduationCap,
+  real_estate: Building2,
+  general: Store,
+};
+
+function BannerGraphics({ category }: { category: string }) {
+  const WatermarkIcon = CATEGORY_ICONS[category] ?? Store;
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      {/* Soft top-right emerald/mint radial spotlight */}
+      <div
+        className="absolute -top-16 -right-12 h-52 w-52 rounded-full opacity-55 blur-2xl"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(110, 231, 183, 0.55) 0%, rgba(16, 185, 129, 0.14) 55%, transparent 75%)",
+        }}
+      />
+      {/* Warm gold subtle rim glow near bottom-left */}
+      <div
+        className="absolute -bottom-14 -left-10 h-40 w-40 rounded-full opacity-35 blur-2xl"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(251, 191, 36, 0.35) 0%, transparent 70%)",
+        }}
+      />
+
+      {/* Crisp architectural ribbon & arc rings SVG */}
+      <svg
+        viewBox="0 0 460 190"
+        fill="none"
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 h-full w-full"
+      >
+        <defs>
+          <linearGradient id="ts-rib-a" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#a7f3d0" stopOpacity="0.02" />
+          </linearGradient>
+          <linearGradient id="ts-rib-b" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#d1fae5" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
+        {/* Smooth flowing diagonal silk ribbons */}
+        <path
+          d="M235 -30 C 310 18, 365 55, 480 42 L 480 120 C 375 112, 290 78, 195 -30 Z"
+          fill="url(#ts-rib-a)"
+        />
+        <path
+          d="M150 205 C 245 140, 335 128, 480 148 L 480 210 L 150 210 Z"
+          fill="url(#ts-rib-b)"
+        />
+
+        {/* Minimal concentric frosted rings */}
+        <circle cx="408" cy="48" r="68" stroke="#ffffff" strokeOpacity="0.14" strokeWidth="1.2" />
+        <circle cx="408" cy="48" r="102" stroke="#ffffff" strokeOpacity="0.09" strokeWidth="1" />
+        <circle cx="408" cy="48" r="138" stroke="#ffffff" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 6" />
+
+        {/* Subtle geometric dot matrix accent */}
+        <g fill="#ffffff" fillOpacity="0.16">
+          <circle cx="242" cy="24" r="1.4" />
+          <circle cx="256" cy="24" r="1.4" />
+          <circle cx="270" cy="24" r="1.4" />
+          <circle cx="284" cy="24" r="1.4" />
+          <circle cx="242" cy="38" r="1.4" />
+          <circle cx="256" cy="38" r="1.4" />
+          <circle cx="270" cy="38" r="1.4" />
+          <circle cx="242" cy="52" r="1.4" />
+          <circle cx="256" cy="52" r="1.4" />
+        </g>
+
+        {/* Subtle twinkle star accents */}
+        <path
+          d="M312 68 L314.2 74.8 L321 77 L314.2 79.2 L312 86 L309.8 79.2 L303 77 L309.8 74.8 Z"
+          fill="#fef3c7"
+          fillOpacity="0.5"
+        />
+        <path
+          d="M278 118 L279.3 122 L283.3 123.3 L279.3 124.6 L278 128.6 L276.7 124.6 L272.7 123.3 L276.7 122 Z"
+          fill="#ffffff"
+          fillOpacity="0.34"
+        />
+        <circle cx="342" cy="112" r="2.2" fill="#fde68a" fillOpacity="0.55" />
+      </svg>
+
+      {/* Tilted glassmorphic category emblem watermark */}
+      <div
+        className="absolute right-5 bottom-4 flex h-[68px] w-[68px] -rotate-12 items-center justify-center rounded-[20px] border border-white/20 bg-white/[0.09] text-white/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[2px]"
+      >
+        <WatermarkIcon className="h-8 w-8" strokeWidth={1.6} />
+      </div>
+
+      {/* Crisp top-edge glass specular hairline */}
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+    </div>
+  );
+}
 
 export function ReviewHelperClient({
   productId,
@@ -255,8 +389,15 @@ export function ReviewHelperClient({
 
   return (
     <div
-      className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 py-10"
-      style={{ backgroundColor: ui.bg, color: ui.text }}
+      className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-hidden px-4 py-10"
+      style={{
+        backgroundColor: ui.bg,
+        color: ui.text,
+        backgroundImage: isDark
+          ? "radial-gradient(640px circle at 18% 12%, rgba(20, 108, 67, 0.22), transparent 60%), radial-gradient(520px circle at 86% 88%, rgba(34, 160, 107, 0.14), transparent 58%), radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px)"
+          : "radial-gradient(680px circle at 16% 12%, rgba(20, 108, 67, 0.085), transparent 58%), radial-gradient(560px circle at 88% 88%, rgba(245, 158, 11, 0.07), transparent 58%), radial-gradient(rgba(17,24,39,0.045) 1px, transparent 1px)",
+        backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+      }}
     >
       {/* Top-Right Clean Pill Theme Toggle */}
       <div className="fixed top-4 right-4 z-20">
@@ -264,9 +405,9 @@ export function ReviewHelperClient({
           type="button"
           onClick={toggleMode}
           aria-label="Toggle theme"
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-2xs transition active:scale-95"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-sm backdrop-blur-md transition active:scale-95"
           style={{
-            backgroundColor: ui.card,
+            backgroundColor: isDark ? "rgba(19,25,23,0.85)" : "rgba(255,255,255,0.88)",
             borderColor: ui.border,
             color: ui.text,
           }}
@@ -283,21 +424,34 @@ export function ReviewHelperClient({
         </button>
       </div>
 
-      {/* Crisp Donezo Product Card */}
+      {/* Crisp Elevated Donezo Product Card */}
       <div
-        className="w-full max-w-[448px] animate-login-enter overflow-hidden rounded-[28px] border shadow-[0_18px_50px_-24px_rgba(16,24,40,0.16)]"
-        style={{ backgroundColor: ui.card, borderColor: ui.border }}
+        className="relative z-10 w-full max-w-[448px] animate-login-enter overflow-hidden rounded-[30px] border transition-shadow"
+        style={{
+          backgroundColor: ui.card,
+          borderColor: ui.border,
+          boxShadow: isDark
+            ? "0 28px 70px -24px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.03) inset"
+            : "0 26px 64px -26px rgba(13, 74, 46, 0.24), 0 6px 20px -10px rgba(16, 24, 40, 0.08)",
+        }}
       >
-        {/* Top Donezo Forest Green Header Banner */}
-        <div className="bento-hero relative px-6 pt-7 pb-11 text-white">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold backdrop-blur-xs">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+        {/* Top Layered Forest Emerald Banner with Vector Graphics */}
+        <div
+          className="relative overflow-hidden px-6 pt-6 pb-12 text-white"
+          style={{
+            background: "linear-gradient(135deg, #073822 0%, #0f5a38 50%, #1a7c50 100%)",
+          }}
+        >
+          <BannerGraphics category={category} />
+
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.9)]" />
               {categoryShort}
             </span>
 
             {/* Official Google G Pill */}
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#111827] shadow-2xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#111827] shadow-[0_4px_14px_rgba(0,0,0,0.16)]">
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24">
                 <path
                   fill="#4285F4"
@@ -320,35 +474,63 @@ export function ReviewHelperClient({
             </span>
           </div>
 
-          <div className="mt-4">
-            <h1 className="text-[24px] font-bold leading-snug tracking-tight text-white">
+          <div className="relative z-10 mt-5 max-w-[78%]">
+            <h1 className="text-[25px] font-extrabold leading-tight tracking-[-0.02em] text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]">
               {businessName}
             </h1>
-            <p className="mt-1 text-xs text-white/80">
+            <p className="mt-1 text-[12.5px] font-medium text-emerald-50/85">
               How was your experience with us today?
             </p>
           </div>
         </div>
 
-        {/* Overlapping Floating Avatar + Card Body */}
+        {/* Overlapping Floating Monogram Badge + Card Body */}
         <div className="relative px-6 pb-6">
-          <div className="-mt-6 mb-3 flex items-end justify-between">
-            <div
-              className="flex h-12 w-12 items-center justify-center rounded-2xl border-4 text-sm font-extrabold shadow-sm"
-              style={{
-                backgroundColor: ui.accentSoft,
-                borderColor: ui.card,
-                color: ui.accent,
-              }}
-            >
-              {initials || "TS"}
-            </div>
-            {rating > 0 && !submittedState && (
-              <span
-                className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-                style={{ backgroundColor: ui.accentSoft, color: ui.accent }}
+          <div className="-mt-7 mb-4 flex items-end justify-between gap-3">
+            <div className="relative">
+              <div
+                className="flex h-14 w-14 items-center justify-center rounded-[18px] border-4 text-[15px] font-extrabold tracking-tight shadow-[0_10px_24px_-8px_rgba(13,74,46,0.32)]"
+                style={{
+                  background: isDark
+                    ? "linear-gradient(145deg, #1b3127 0%, #12211b 100%)"
+                    : "linear-gradient(145deg, #ffffff 0%, #e7f5ee 100%)",
+                  borderColor: ui.card,
+                  color: ui.accent,
+                }}
               >
-                {rating}.0 ★ Selected
+                {initials || "TS"}
+              </div>
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 text-white shadow-xs"
+                style={{ backgroundColor: ui.accent, borderColor: ui.card }}
+              >
+                <BadgeCheck className="h-3 w-3" strokeWidth={2.5} />
+              </span>
+            </div>
+
+            {rating > 0 && !submittedState ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold"
+                style={{
+                  backgroundColor: rating >= 4 ? ui.accentSoft : isDark ? "rgba(245,158,11,0.14)" : "#fffbeb",
+                  borderColor: rating >= 4 ? "rgba(20,108,67,0.2)" : "rgba(245,158,11,0.3)",
+                  color: rating >= 4 ? ui.accent : isDark ? "#fcd34d" : "#b45309",
+                }}
+              >
+                <Star className="h-3 w-3 fill-amber-400 stroke-amber-400" />
+                {rating}.0 Selected
+              </span>
+            ) : (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold"
+                style={{
+                  backgroundColor: ui.subtle,
+                  borderColor: ui.border,
+                  color: ui.muted,
+                }}
+              >
+                Takes 10 sec
               </span>
             )}
           </div>
@@ -412,13 +594,19 @@ export function ReviewHelperClient({
             </div>
           ) : (
             <>
-              {/* Clean 5-Star Selector Box */}
+              {/* Tactile 5-Star Selector Box */}
               <div
-                className="rounded-2xl border p-4 text-center"
-                style={{ backgroundColor: ui.subtle, borderColor: ui.border }}
+                className="rounded-[22px] border px-3 py-5 text-center transition-colors"
+                style={{
+                  backgroundColor: ui.subtle,
+                  borderColor: activeStar > 0 ? "rgba(245,158,11,0.35)" : ui.border,
+                  boxShadow: isDark
+                    ? "inset 0 1px 0 rgba(255,255,255,0.03)"
+                    : "inset 0 1px 0 rgba(255,255,255,0.9)",
+                }}
                 onMouseLeave={() => setHoverStar(0)}
               >
-                <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2.5">
                   {[1, 2, 3, 4, 5].map((n) => {
                     const filled = n <= activeStar;
                     return (
@@ -428,12 +616,24 @@ export function ReviewHelperClient({
                         onMouseEnter={() => setHoverStar(n)}
                         onClick={() => setRating(n)}
                         aria-label={`Rate ${n} stars`}
-                        className="cursor-pointer rounded-xl p-1.5 transition-transform duration-150 hover:scale-110 active:scale-95"
+                        className="group flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl transition-all duration-150 hover:-translate-y-0.5 hover:scale-110 active:scale-95"
+                        style={{
+                          backgroundColor: filled
+                            ? isDark
+                              ? "rgba(245, 158, 11, 0.14)"
+                              : "rgba(254, 243, 199, 0.9)"
+                            : "transparent",
+                        }}
                       >
                         <Star
-                          className="h-9 w-9 transition-colors"
+                          className="h-8 w-8 transition-all duration-150"
+                          style={
+                            filled
+                              ? { filter: "drop-shadow(0 3px 8px rgba(245, 158, 11, 0.38))" }
+                              : undefined
+                          }
                           fill={filled ? "#f59e0b" : "transparent"}
-                          stroke={filled ? "#f59e0b" : isDark ? "#4b5853" : "#cbd5d1"}
+                          stroke={filled ? "#d97706" : isDark ? "#4b5853" : "#cbd5e1"}
                           strokeWidth={1.75}
                         />
                       </button>
@@ -441,18 +641,23 @@ export function ReviewHelperClient({
                   })}
                 </div>
 
-                <div className="mt-2 min-h-[32px]">
+                <div className="mt-3 min-h-[34px]">
                   {activeStar > 0 ? (
                     <>
-                      <div className="text-xs font-bold">{STAR_LABELS[activeStar]?.title}</div>
-                      <div className="text-[11px]" style={{ color: ui.muted }}>
+                      <div className="text-[13px] font-bold tracking-tight">{STAR_LABELS[activeStar]?.title}</div>
+                      <div className="mt-0.5 text-[11px]" style={{ color: ui.muted }}>
                         {STAR_LABELS[activeStar]?.sub}
                       </div>
                     </>
                   ) : (
-                    <p className="pt-1.5 text-xs font-medium" style={{ color: ui.muted }}>
-                      Tap a star to rate your visit
-                    </p>
+                    <>
+                      <p className="text-[12.5px] font-semibold" style={{ color: ui.text }}>
+                        Tap a star to rate your visit
+                      </p>
+                      <p className="mt-0.5 text-[11px]" style={{ color: ui.muted }}>
+                        Your honest feedback helps us serve you better
+                      </p>
+                    </>
                   )}
                 </div>
               </div>
@@ -677,10 +882,14 @@ export function ReviewHelperClient({
           )}
 
           <div
-            className="mt-5 border-t pt-3.5 text-center text-[11px] font-medium"
+            className="mt-5 flex items-center justify-center gap-1.5 border-t pt-3.5 text-[11px] font-medium"
             style={{ borderColor: ui.border, color: ui.muted }}
           >
-            TapSync · synchAD
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: ui.accent }}
+            />
+            <span>TapSync · synchAD</span>
           </div>
         </div>
       </div>
