@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 
 export const PORTAL_COOKIE_NAME = "tapsync_portal_session";
-const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
+const SESSION_TTL_SEC = 60 * 60 * 24 * 365; // 365 days — stays signed in on device
 
 export interface PortalSession {
   accountId: string;
@@ -96,20 +96,22 @@ export async function setPortalSessionCookie(session: Omit<PortalSession, "exp">
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    path: "/portal",
+    path: "/",
     maxAge: SESSION_TTL_SEC,
   });
 }
 
 export async function clearPortalSessionCookie() {
   const store = await cookies();
-  store.set(PORTAL_COOKIE_NAME, "", {
+  const baseOpts = {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
-    path: "/portal",
     maxAge: 0,
-  });
+  };
+  store.set(PORTAL_COOKIE_NAME, "", { ...baseOpts, path: "/" });
+  // Also clear legacy /portal-scoped cookie if present
+  store.set(PORTAL_COOKIE_NAME, "", { ...baseOpts, path: "/portal" });
 }
 
 export function normalizeLoginId(raw: string): string {

@@ -2380,6 +2380,8 @@ export function PortalDashboardClient({
                     </div>
                     <input
                       type="password"
+                      name="gemini-api-key"
+                      autoComplete="new-password"
                       value={geminiDrafts[studioProduct.id] || ""}
                       onChange={(e) =>
                         setGeminiDrafts((prev) => ({

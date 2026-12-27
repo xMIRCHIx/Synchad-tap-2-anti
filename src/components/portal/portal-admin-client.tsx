@@ -941,6 +941,8 @@ export function PortalAdminClient({
                 </div>
                 <Input
                   type="password"
+                  name="gemini-api-key"
+                  autoComplete="new-password"
                   value={profGeminiKey}
                   onChange={(e) => setProfGeminiKey(e.target.value)}
                   placeholder={

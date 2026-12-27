@@ -109,6 +109,7 @@ function LoginForm() {
 
           <form
             onSubmit={handleSubmit}
+            autoComplete="off"
             className="mt-8 rounded-2xl border border-border bg-surface p-6 card-elevated space-y-4"
           >
             <div>
@@ -122,9 +123,12 @@ function LoginForm() {
                 <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   id="email"
-                  name="email"
+                  name="tapsync-admin-email"
                   type="email"
-                  autoComplete="username"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   inputMode="email"
                   required
                   value={email}
@@ -146,9 +150,12 @@ function LoginForm() {
                 <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   id="password"
-                  name="password"
+                  name="tapsync-admin-password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
