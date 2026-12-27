@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   Copy,
   Dumbbell,
-  ExternalLink,
   Gem,
   GraduationCap,
   Laptop,
@@ -54,12 +53,72 @@ export interface ReviewHelperProps {
 }
 
 const STAR_LABELS: Record<number, { title: string; sub: string }> = {
-  1: { title: "Not satisfied", sub: "Share privately with the owner so we can fix it" },
-  2: { title: "Could be better", sub: "Tell us privately how we can improve" },
-  3: { title: "It was okay", sub: "Send a quick private note to management" },
-  4: { title: "Great visit!", sub: "Tap below to copy & post your review on Google" },
-  5: { title: "Loved it!", sub: "Thank you! Copy & post on Google in one tap" },
+  1: { title: "Not satisfied", sub: "Tell us what went wrong so we can improve" },
+  2: { title: "Could be better", sub: "Share your feedback to help us improve" },
+  3: { title: "It was okay", sub: "Let us know how we can do better next time" },
+  4: { title: "Great visit!", sub: "One tap to copy & post your review on Google" },
+  5: { title: "Loved it!", sub: "Thank you! One tap to copy & post on Google" },
 };
+
+/**
+ * Synchronous iOS-safe clipboard copy (MUST run inside the click gesture before any await!).
+ * Ensures iPhone Safari, Android Chrome, and in-app QR scanners actually write to clipboard.
+ */
+function copyTextSync(text: string): boolean {
+  if (!text) return false;
+  let ok = false;
+  try {
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.setAttribute("readonly", "");
+    el.style.position = "fixed";
+    el.style.top = "-9999px";
+    el.style.left = "-9999px";
+    el.style.opacity = "0";
+    el.style.fontSize = "16px"; // prevents iOS Safari auto-zoom
+    document.body.appendChild(el);
+    el.focus();
+    el.select();
+    el.setSelectionRange(0, text.length); // critical for iOS Safari
+    ok = document.execCommand("copy");
+    document.body.removeChild(el);
+  } catch {
+    ok = false;
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      // Fire synchronously inside click gesture (no await!)
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+  } catch {
+    // Ignore
+  }
+  return ok;
+}
+
+function logReviewFireAndForget(payload: {
+  productId: string;
+  rating: number;
+  tags: string[];
+  reviewText: string;
+  routedTo: "google" | "internal";
+}) {
+  try {
+    const json = JSON.stringify(payload);
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      const blob = new Blob([json], { type: "application/json" });
+      if (navigator.sendBeacon("/api/review-log", blob)) return;
+    }
+    void fetch("/api/review-log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: json,
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    void submitCustomerReviewAction(payload).catch(() => {});
+  }
+}
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   clothing_store: ShoppingBag,
@@ -321,41 +380,42 @@ export function ReviewHelperClient({
     }
   }
 
-  async function handleCopyOnly() {
-    try {
-      await navigator.clipboard.writeText(reviewText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Ignore
-    }
+  function handleCopyOnly() {
+    copyTextSync(reviewText);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
   }
 
-  async function handleCopyAndOpenGoogle() {
-    setSubmitting(true);
-    try {
-      try {
-        await navigator.clipboard.writeText(reviewText);
-        setCopied(true);
-      } catch {
-        // Ignore
-      }
+  function handleCopyAndOpenGoogle() {
+    // 1. Copy synchronously inside tap gesture (0ms, works reliably on iPhone Safari!)
+    copyTextSync(reviewText);
+    setCopied(true);
 
-      await submitCustomerReviewAction({
-        productId,
-        rating,
-        tags: selectedTags,
-        reviewText,
-        routedTo: "google",
-      });
+    // 2. Log review in background via sendBeacon/keepalive (0ms blocking!)
+    logReviewFireAndForget({
+      productId,
+      rating,
+      tags: selectedTags,
+      reviewText,
+      routedTo: "google",
+    });
 
-      setSubmittedState("google");
-      if (googleReviewUrl) {
-        window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+    // 3. Navigate immediately inside the same tap gesture so iPhone NEVER blocks it!
+    if (googleReviewUrl) {
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isIOS) {
+        // Same-tab navigation bypasses Safari/in-app popup blockers completely
+        window.location.assign(googleReviewUrl);
+        return;
       }
-    } finally {
-      setSubmitting(false);
+      const win = window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+      if (!win) {
+        window.location.assign(googleReviewUrl);
+        return;
+      }
     }
+
+    setSubmittedState("google");
   }
 
   const initials = (businessName || "B")
@@ -542,21 +602,10 @@ export function ReviewHelperClient({
               style={{ backgroundColor: ui.subtle, borderColor: ui.border }}
             >
               <CheckCircle2 className="mx-auto h-10 w-10" style={{ color: ui.accent }} />
-              <h2 className="mt-3 text-base font-bold">Thank you for letting us know</h2>
+              <h2 className="mt-3 text-base font-bold">Thank you for your feedback!</h2>
               <p className="mt-1 text-xs leading-relaxed" style={{ color: ui.muted }}>
-                Your message was sent directly to the owner so we can make things right.
+                We appreciate you taking a moment to share your experience with {businessName}.
               </p>
-              {googleReviewUrl && (
-                <a
-                  href={googleReviewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-4 inline-flex items-center gap-1 text-[11px] font-medium underline underline-offset-4"
-                  style={{ color: ui.muted }}
-                >
-                  Continue to Google anyway <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
             </div>
           ) : submittedState === "google" ? (
             <div
@@ -662,7 +711,7 @@ export function ReviewHelperClient({
                 </div>
               </div>
 
-              {/* 1–3★ Private Feedback Form */}
+              {/* 1–3★ Feedback Form (neutral, respectful copy) */}
               {isLow && (
                 <form onSubmit={handleSendPrivateFeedback} className="mt-4 space-y-3 animate-login-enter">
                   <div
@@ -674,7 +723,7 @@ export function ReviewHelperClient({
                     }}
                   >
                     <MessageSquareHeart className="h-4 w-4 shrink-0" />
-                    <span>Tell the owner directly so we can improve immediately:</span>
+                    <span>Help us improve — share what stood out during your visit:</span>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -742,22 +791,8 @@ export function ReviewHelperClient({
                     className="bento-hero inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-xs font-semibold text-white transition hover:opacity-95 disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    {submitting ? "Sending…" : "Send Feedback to Owner"}
+                    {submitting ? "Submitting…" : "Submit Feedback"}
                   </button>
-
-                  {googleReviewUrl && (
-                    <div className="text-center">
-                      <a
-                        href={googleReviewUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11px] underline underline-offset-4"
-                        style={{ color: ui.muted }}
-                      >
-                        Post directly on Google instead
-                      </a>
-                    </div>
-                  )}
                 </form>
               )}
 
