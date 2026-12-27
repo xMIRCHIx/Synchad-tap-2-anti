@@ -57,10 +57,9 @@ export function ReviewHelperClient({
   const [rating, setRating] = React.useState<number>(0);
   const [hoverStar, setHoverStar] = React.useState<number>(0);
   const [language, setLanguage] = React.useState<ReviewLanguage>(defaultLanguage);
-  const [selectedTags, setSelectedTags] = React.useState<string[]>(() =>
-    highlights.slice(0, 2)
-  );
-  const [nonce, setNonce] = React.useState<number>(() => Math.floor(Math.random() * 10000));
+  // Start with NO forced highlight chips so the default first review applies to everyone
+  const [selectedTags, setSelectedTags] = React.useState<string[]>([]);
+  const [nonce, setNonce] = React.useState<number>(0);
   const [reviewText, setReviewText] = React.useState<string>("");
   const [lowTags, setLowTags] = React.useState<string[]>([]);
   const [feedbackName, setFeedbackName] = React.useState("");
@@ -104,7 +103,8 @@ export function ReviewHelperClient({
   React.useEffect(() => {
     if (!isHigh) return;
     let cancelled = false;
-    const chosen = selectedTags.length > 0 ? selectedTags : highlights.slice(0, 2);
+    // Keep default review universally applicable when user hasn't picked specific chips
+    const chosen = selectedTags;
 
     setReviewText(
       generateSmartReview({
@@ -150,7 +150,6 @@ export function ReviewHelperClient({
     businessName,
     category,
     selectedTags,
-    highlights,
     language,
     rating,
     nonce,
@@ -589,26 +588,31 @@ export function ReviewHelperClient({
                   </div>
 
                   {highlights.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {highlights.map((tag) => {
-                        const active = selectedTags.includes(tag);
-                        return (
-                          <button
-                            key={tag}
-                            type="button"
-                            onClick={() => toggleTag(tag)}
-                            className="cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize transition"
-                            style={{
-                              backgroundColor: active ? ui.accentSoft : ui.subtle,
-                              borderColor: active ? ui.accent : ui.border,
-                              color: active ? ui.accent : ui.muted,
-                            }}
-                          >
-                            {active ? "✓ " : "+ "}
-                            {tag}
-                          </button>
-                        );
-                      })}
+                    <div className="space-y-1.5">
+                      <div className="text-[10.5px] font-medium" style={{ color: ui.muted }}>
+                        Optional — tap to personalize:
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {highlights.map((tag) => {
+                          const active = selectedTags.includes(tag);
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() => toggleTag(tag)}
+                              className="cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize transition"
+                              style={{
+                                backgroundColor: active ? ui.accentSoft : ui.subtle,
+                                borderColor: active ? ui.accent : ui.border,
+                                color: active ? ui.accent : ui.muted,
+                              }}
+                            >
+                              {active ? "✓ " : "+ "}
+                              {tag}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
 

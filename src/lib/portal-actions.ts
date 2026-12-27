@@ -882,12 +882,8 @@ export async function generateBusinessAiReviewAction(input: {
   const category = profile?.category || "general";
   const aboutBusiness =
     typeof profile?.about_business === "string" ? profile.about_business.trim() : "";
-  const chosenTags =
-    input.selectedTags.length > 0
-      ? input.selectedTags.slice(0, 4)
-      : Array.isArray(profile?.highlights)
-        ? profile.highlights.slice(0, 3)
-        : [];
+  // Only include specific tags if the customer explicitly selected them (otherwise keep review universal)
+  const chosenTags = input.selectedTags.filter(Boolean).slice(0, 4);
 
   const apiKey = (
     (typeof profile?.gemini_api_key === "string" && profile.gemini_api_key.trim()) ||
@@ -919,13 +915,15 @@ export async function generateBusinessAiReviewAction(input: {
   const categoryLabel = getCategoryMeta(category).label;
 
   const prompt = [
-    `Write ONE short, authentic, completely unique Google Review (2 to 3 sentences, max 55 words) for "${businessName}" (business type: ${categoryLabel}).`,
-    aboutBusiness ? `Specific facts about this business: ${aboutBusiness}` : "",
+    `Write ONE short, simple, realistic Google Review (1 to 2 sentences, max 30 words) for "${businessName}" (business type: ${categoryLabel}).`,
+    aboutBusiness ? `Context (do NOT assume the customer used every service listed): ${aboutBusiness}` : "",
     `Rating: ${input.rating} out of 5 stars.`,
-    chosenTags.length > 0 ? `Mention naturally: ${chosenTags.join(", ")}.` : "",
-    `Keep the review 100% focused on this exact business type and its real products/services — NEVER mention food, cafes, or unrelated industries.`,
+    chosenTags.length > 0
+      ? `Mention naturally and simply: ${chosenTags.join(", ")}.`
+      : `Keep it general and universally applicable to ANY visitor (good experience, polite/helpful staff, smooth service). Do NOT mention specific products, repairs, items, or services the customer might not have used.`,
+    `Tone rule: Sound calm, genuine, and understated like a real everyday customer. STRICTLY avoid exaggeration, hype, or fake-sounding phrases like "best in town", "top-notch", "exceeded expectations", "amazing", "wonderful", "100% recommend", "easily 5 stars", "kamaal", "lajawab", or "shandar". No exclamation spam.`,
     langRule,
-    `Variation seed: ${input.nonce ?? Date.now()}. Do not use quotation marks, hashtags, emojis spam, or markdown. Return ONLY the review text.`,
+    `Variation seed: ${input.nonce ?? Date.now()}. Do not use quotation marks, hashtags, emojis, or markdown. Return ONLY the review text.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -939,8 +937,8 @@ export async function generateBusinessAiReviewAction(input: {
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.95,
-            maxOutputTokens: 160,
+            temperature: 0.7,
+            maxOutputTokens: 120,
           },
         }),
         signal: AbortSignal.timeout(6500),

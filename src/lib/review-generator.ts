@@ -177,35 +177,10 @@ function joinList(items: string[], lang: ReviewLanguage): string {
   return `${items.slice(0, -1).join(", ")} ${conj} ${items[items.length - 1]}`;
 }
 
-function categoryNoun(category: string, lang: ReviewLanguage): string {
-  const map: Record<string, Record<ReviewLanguage, string>> = {
-    clothing_store: { english: "clothing store", hinglish: "clothing store", hindi: "कपड़ों की दुकान" },
-    photo_studio: { english: "photo studio", hinglish: "photo studio", hindi: "फोटो स्टूडियो" },
-    cafe_restaurant: { english: "place", hinglish: "cafe/restaurant", hindi: "जगह" },
-    bakery_sweets: { english: "bakery", hinglish: "bakery", hindi: "बेकरी" },
-    salon_spa: { english: "salon", hinglish: "salon", hindi: "सैलून" },
-    makeup_artist: { english: "makeup studio", hinglish: "makeup studio", hindi: "मेकअप स्टूडियो" },
-    clinic_dental: { english: "clinic", hinglish: "clinic", hindi: "क्लिनिक" },
-    hotel_resort: { english: "stay", hinglish: "hotel", hindi: "होटल" },
-    gym_fitness: { english: "gym", hinglish: "gym", hindi: "जिम" },
-    jewelry_optical: { english: "showroom", hinglish: "showroom", hindi: "शोरूम" },
-    computer_shop: { english: "computer store", hinglish: "computer shop", hindi: "कंप्यूटर शॉप" },
-    mobile_tech: { english: "store", hinglish: "shop", hindi: "शॉप" },
-    electronics_furniture: { english: "showroom", hinglish: "showroom", hindi: "शोरूम" },
-    retail_boutique: { english: "store", hinglish: "shop", hindi: "शॉप" },
-    pet_shop: { english: "pet care spot", hinglish: "pet shop", hindi: "पेट शॉप" },
-    auto_service: { english: "service center", hinglish: "service center", hindi: "सर्विस सेंटर" },
-    coaching_education: { english: "institute", hinglish: "coaching institute", hindi: "कोचिंग" },
-    real_estate: { english: "agency", hinglish: "property consultant", hindi: "प्रॉपर्टी कंसल्टेंट" },
-    general: { english: "place", hinglish: "jagah", hindi: "जगह" },
-  };
-  return (map[category] ?? map.general)[lang];
-}
-
 /**
- * Generates a fresh, natural, human-sounding business-specific review with ZERO API key needed.
- * Combines curated openings, selected highlight chips, category phrasing, and closings
- * into thousands of unique combinations per business.
+ * Generates a natural, understated, genuine-sounding Google review with ZERO API key needed.
+ * When no highlights are selected, produces a universally applicable review safe for any visitor.
+ * Avoids cheesy superlatives or exaggeration so reviews feel real and believable.
  */
 export function generateSmartReview(params: {
   businessName: string;
@@ -217,107 +192,126 @@ export function generateSmartReview(params: {
 }): string {
   const name = params.businessName.trim() || "this place";
   const lang = params.language || "english";
-  const noun = categoryNoun(params.category, lang);
   const chosen = params.highlights.filter(Boolean).slice(0, 3);
-  const nonce = params.nonce ?? Math.floor(Math.random() * 100000);
+  const nonce = Math.max(0, params.nonce ?? 0);
   const isFourStar = (params.rating ?? 5) === 4;
+
+  // Deterministic, clean, universally applicable first draft (when nonce === 0 & no chips tapped)
+  if (nonce === 0 && chosen.length === 0) {
+    if (lang === "hindi") {
+      return isFourStar
+        ? `${name} में अच्छा अनुभव रहा। स्टाफ का व्यवहार ठीक और मददगार था। ओवरऑल संतोषजनक रहा।`
+        : `${name} में अच्छा अनुभव रहा। स्टाफ का व्यवहार विनम्र और मददगार था। ओवरऑल सर्विस अच्छी लगी।`;
+    }
+    if (lang === "hinglish") {
+      return isFourStar
+        ? `${name} pe achha experience raha. Staff helpful tha aur overall kaam smooth raha.`
+        : `${name} pe achha experience raha. Staff polite aur helpful tha, overall service achhi lagi.`;
+    }
+    return isFourStar
+      ? `Good experience at ${name}. Staff was helpful and everything went smoothly.`
+      : `Good experience at ${name}. Staff was polite and helpful, and overall service was smooth.`;
+  }
 
   if (lang === "hindi") {
     const openers = [
-      `${name} में मेरा अनुभव बहुत शानदार रहा।`,
-      `हाल ही में ${name} विज़िट किया और सच में बहुत अच्छा लगा।`,
-      `${name} एक बेहतरीन ${noun} है, पूरा अनुभव काफी अच्छा रहा।`,
-      `${name} आकर वाकई खुशी हुई, सब कुछ उम्मीद से बढ़कर था।`,
+      `${name} में अच्छा अनुभव रहा।`,
+      `हाल ही में ${name} आया था, अनुभव अच्छा रहा।`,
+      `${name} पर सब कुछ ठीक और व्यवस्थित रहा।`,
+      `${name} में विज़िट अच्छा रहा।`,
     ];
     const middles =
       chosen.length > 0
         ? [
-            `खास तौर पर ${joinList(chosen, "hindi")} काफी पसंद आया।`,
-            `यहाँ की ${joinList(chosen, "hindi")} सच में लाजवाब है।`,
-            `${joinList(chosen, "hindi")} की वजह से विज़िट और भी बेहतर हो गई।`,
+            `खासकर ${joinList(chosen, "hindi")} अच्छा लगा।`,
+            `${joinList(chosen, "hindi")} की वजह से अनुभव अच्छा रहा।`,
+            `यहाँ की ${joinList(chosen, "hindi")} ठीक लगी।`,
           ]
         : [
-            `यहाँ की सर्विस और व्यवहार दोनों बहुत अच्छे लगे।`,
-            `स्टाफ काफी मददगार है और क्वालिटी भी बढ़िया है।`,
+            `स्टाफ का व्यवहार विनम्र और मददगार था।`,
+            `स्टाफ ने अच्छे से सहयोग किया और काम आसानी से हो गया।`,
+            `यहाँ की सर्विस और व्यवहार दोनों अच्छे लगे।`,
+            `बातचीत और सर्विस का तरीका ठीक लगा।`,
           ];
     const closers = isFourStar
       ? [
-          `ओवरऑल बहुत अच्छा अनुभव रहा, फिर से ज़रूर आऊंगा।`,
-          `अच्छी ${noun} है, मैं इसे दूसरों को भी रिकमेंड करूंगा।`,
+          `ओवरऑल संतोषजनक अनुभव रहा।`,
+          `फिर से आने में अच्छा लगेगा।`,
+          `ओवरऑल ठीक जगह है।`,
         ]
       : [
-          `मैं सभी को ${name} ज़रूर ट्राई करने की सलाह दूंगा।`,
-          `दोबारा आना पक्का है, बेहतरीन काम के लिए शुक्रिया!`,
-          `5 स्टार पूरी तरह डिज़र्व करते हैं — ज़रूर विज़िट करें।`,
+          `ओवरऑल सर्विस अच्छी लगी।`,
+          `जरूरत पड़ने पर दोबारा ज़रूर आऊंगा।`,
+          `दूसरों को भी सुझाव दे सकता हूं।`,
         ];
     return `${pick(openers, nonce)} ${pick(middles, nonce + 3)} ${pick(closers, nonce + 7)}`;
   }
 
   if (lang === "hinglish") {
     const openers = [
-      `${name} pe mera experience sach me bahut badhiya raha!`,
-      `Recently ${name} visit kiya aur honestly bahut pasand aaya.`,
-      `${name} ekdum top-notch ${noun} hai, overall vibe mast thi.`,
-      `First time ${name} try kiya aur expect se kaafi better nikla.`,
-      `Really impressed with ${name} — bahut smooth experience raha.`,
+      `${name} pe achha experience raha.`,
+      `Recently ${name} visit kiya, overall sab sahi raha.`,
+      `${name} pe visit karke achha laga.`,
+      `Smooth experience raha ${name} pe.`,
     ];
     const middles =
       chosen.length > 0
         ? [
-            `Especially ${joinList(chosen, "hinglish")} ekdum kamaal tha.`,
-            `Yaha ka ${joinList(chosen, "hinglish")} sabse best laga.`,
-            `${joinList(chosen, "hinglish")} dekh ke maza aa gaya, proper attention dete hain.`,
+            `${joinList(chosen, "hinglish")} achha laga.`,
+            `Especially ${joinList(chosen, "hinglish")} sahi tha.`,
+            `Yaha ka ${joinList(chosen, "hinglish")} kaafi theek laga.`,
           ]
         : [
-            `Staff bahut polite hai aur kaam ekdum neat & fast tha.`,
-            `Service, quality aur ambience — sab balanced tha.`,
+            `Staff polite aur helpful tha.`,
+            `Staff ka behaviour achha tha aur sab smoothly ho gaya.`,
+            `Overall service aur dealing achhi lagi.`,
+            `Proper attend kiya aur sab easy raha.`,
           ];
     const closers = isFourStar
       ? [
-          `Overall kaafi achha laga, next time phir se aaunga.`,
-          `Definitely recommended hai agar achhi ${noun} dhoondh rahe ho!`,
+          `Overall decent experience tha.`,
+          `Next time bhi visit karunga.`,
+          `Achha option hai nearby.`,
         ]
       : [
-          `100% recommend karunga ${name} ko — zaroor visit karo!`,
-          `Full 5 stars deserve karte hain, keep it up team!`,
-          `Dobara aana pakka hai, thanks for the awesome service!`,
+          `Overall service achhi lagi.`,
+          `Recommend kar sakte hain.`,
+          `Dobara aane layak jagah hai.`,
         ];
     return `${pick(openers, nonce)} ${pick(middles, nonce + 5)} ${pick(closers, nonce + 11)}`;
   }
 
-  // English
+  // English — grounded, calm, universal (no hype/superlatives)
   const openers = [
-    `Had a wonderful experience at ${name}.`,
-    `Visited ${name} recently and was genuinely impressed.`,
-    `${name} is honestly one of the best experiences I’ve had at a ${noun}.`,
-    `Stopped by ${name} today and everything exceeded my expectations.`,
-    `Really glad I tried ${name} — smooth experience from start to finish.`,
-    `Always a pleasure visiting ${name}.`,
-    `Great find! My visit to ${name} went really well.`,
+    `Good experience at ${name}.`,
+    `Visited ${name} recently and everything went well.`,
+    `Had a smooth visit to ${name}.`,
+    `Pleasant experience at ${name}.`,
+    `Everything was handled well at ${name}.`,
   ];
   const middles =
     chosen.length > 0
       ? [
-          `The ${joinList(chosen, "english")} really stood out.`,
-          `Especially loved the ${joinList(chosen, "english")}.`,
-          `You can tell they care about details — ${joinList(chosen, "english")} made a huge difference.`,
-          `Standout highlights were definitely ${joinList(chosen, "english")}.`,
+          `Liked the ${joinList(chosen, "english")}.`,
+          `The ${joinList(chosen, "english")} was good.`,
+          `Appreciated the ${joinList(chosen, "english")}.`,
         ]
       : [
-          `The team was attentive, welcoming, and kept everything running smoothly.`,
-          `Everything felt well-organized and the quality was consistently good.`,
+          `The staff was polite and helpful.`,
+          `Staff was approachable and overall service was smooth.`,
+          `Helpful team and straightforward experience.`,
+          `Good service and polite behaviour overall.`,
         ];
   const closers = isFourStar
     ? [
-        `Very solid experience overall — happy to come back again.`,
-        `Definitely worth a visit if you’re nearby.`,
-        `Would happily recommend ${name} to friends and family.`,
+        `Satisfied with the visit overall.`,
+        `Good option if you’re nearby.`,
+        `Would visit again.`,
       ]
     : [
-        `Highly recommend checking out ${name} — I’ll definitely be returning!`,
-        `Easily deserves five stars. Keep up the great work!`,
-        `Will definitely be coming back soon. Thank you to the team!`,
-        `Can’t recommend ${name} enough — truly worth it.`,
+        `Happy to recommend.`,
+        `Would gladly visit again.`,
+        `Overall a reliable experience.`,
       ];
 
   return `${pick(openers, nonce)} ${pick(middles, nonce + 3)} ${pick(closers, nonce + 7)}`;
