@@ -1,4 +1,4 @@
-export type DesignPlatform = "google_review" | "instagram" | "whatsapp";
+export type DesignPlatform = "google_review" | "instagram" | "whatsapp" | "all_in_one";
 
 export type DesignStyle = "cute" | "cafe" | "minimal" | "luxury";
 
@@ -48,6 +48,12 @@ export const DESIGN_PLATFORMS: {
     label: "WhatsApp",
     shortLabel: "WhatsApp",
     emptyHint: "WhatsApp stand designs slot is ready — upload images anytime and they will appear here separately.",
+  },
+  {
+    id: "all_in_one",
+    label: "All-in-One",
+    shortLabel: "All-in-One",
+    emptyHint: "All-in-One Link Hub stand designs appear here.",
   },
   {
     id: "all",
@@ -723,6 +729,19 @@ export const STAND_DESIGNS: StandDesign[] = [
     accentSwatch: "#bbf7d0",
     matchedQrColor: "#0f4f1d",
     qrBox: { x: 0.5199, y: 0.3692, width: 0.425, height: 0.4075 },
+  },
+
+  // --- ALL-IN-ONE (Link Hub: Google Review + Instagram + WhatsApp + Tap NFC) ---
+  {
+    id: "allinone-connect-noir-gold",
+    name: "Connect With Us · Noir Gold",
+    subtitle: "All-in-One · Scan QR + Tap NFC (IG · WA · Google)",
+    platform: "all_in_one",
+    style: "luxury",
+    imagePath: "/designs/allinone-connect-noir-gold.jpg",
+    accentSwatch: "#0f0e0d",
+    matchedQrColor: "#111111",
+    qrBox: { x: 0.0821, y: 0.2584, width: 0.382, height: 0.3724 },
   },
 ];
 
