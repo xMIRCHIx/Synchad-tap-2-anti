@@ -1904,24 +1904,62 @@ export function PortalDashboardClient({
 
                             {isGoogleRev ? (
                               <div
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px]"
+                                className="space-y-2 rounded-xl border p-3 text-[11px]"
                                 style={{ backgroundColor: ui.surface, borderColor: ui.border }}
                               >
-                                <span>
-                                  <strong>Connected:</strong> Opens your{" "}
-                                  <code className="font-mono" style={{ color: ui.accent }}>
-                                    Smart Review Dashboard (/r/{studioProduct.qr_short_code})
-                                  </code>{" "}
-                                  first!
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setSection("google_reviews")}
-                                  className="cursor-pointer font-bold hover:underline"
-                                  style={{ color: ui.accent }}
-                                >
-                                  Configure Google Review Studio →
-                                </button>
+                                <div>
+                                  <label className="mb-1 block font-bold">
+                                    Final Google Review Link (opened after 4–5★ AI review copy):
+                                  </label>
+                                  <input
+                                    value={
+                                      lnk.google_review_url !== undefined
+                                        ? lnk.google_review_url
+                                        : studioDraft?.google_review_url || ""
+                                    }
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setHubLinks((prev) =>
+                                        prev.map((x) =>
+                                          x.id === lnk.id ? { ...x, google_review_url: val } : x
+                                        )
+                                      );
+                                      if (studioDraft) {
+                                        setProfileDrafts((prev) => ({
+                                          ...prev,
+                                          [studioProduct.id]: {
+                                            ...studioDraft,
+                                            google_review_url: val,
+                                          },
+                                        }));
+                                      }
+                                    }}
+                                    placeholder="https://g.page/r/.../review  OR  https://search.google.com/local/writereview?placeid=..."
+                                    className="h-8.5 w-full rounded-xl border px-3 font-mono text-[11px] focus:outline-none"
+                                    style={{
+                                      backgroundColor: ui.surfaceAlt,
+                                      borderColor: ui.borderStrong,
+                                      color: ui.text,
+                                    }}
+                                  />
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span style={{ color: ui.muted }}>
+                                    Step 1: Opens{" "}
+                                    <code className="font-mono" style={{ color: ui.accent }}>
+                                      /r/{studioProduct.qr_short_code}
+                                    </code>{" "}
+                                    first → Step 2: 4–5★ opens Google link above!
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSection("google_reviews")}
+                                    className="cursor-pointer font-bold hover:underline"
+                                    style={{ color: ui.accent }}
+                                  >
+                                    AI Category &amp; Keywords →
+                                  </button>
+                                </div>
                               </div>
                             ) : (
                               <input

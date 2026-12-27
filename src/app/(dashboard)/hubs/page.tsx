@@ -7,13 +7,21 @@ export const dynamic = "force-dynamic";
 
 export default async function HubsPage() {
   const supabase = createSupabaseAdminClient();
-  const [hubsRes, productsRes] = await Promise.all([
+  const [hubsRes, productsRes, profilesRes] = await Promise.all([
     supabase.from("smart_hubs").select("*").order("created_at", { ascending: false }),
     supabase
       .from("products")
       .select("id, product_code, name, qr_short_code, nfc_short_code, destination_url")
       .order("product_code", { ascending: true }),
+    supabase.from("review_profiles").select("product_id, google_review_url"),
   ]);
+
+  const googleUrlByProduct: Record<string, string> = {};
+  for (const pr of profilesRes.data ?? []) {
+    if (pr.product_id && pr.google_review_url) {
+      googleUrlByProduct[pr.product_id as string] = pr.google_review_url as string;
+    }
+  }
 
   const tableMissing = Boolean(
     hubsRes.error &&
@@ -33,6 +41,7 @@ export default async function HubsPage() {
         nfc_short_code: string;
         destination_url: string | null;
       }[]}
+      googleUrlByProduct={googleUrlByProduct}
       baseUrl={getPublicBaseUrl()}
       tableMissing={tableMissing}
     />

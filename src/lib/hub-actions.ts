@@ -13,6 +13,7 @@ import {
   type SmartHub,
 } from "@/lib/smart-hubs";
 import { getPublicBaseUrl } from "@/lib/utils";
+import { sanitizeRedirectUrl } from "@/lib/validators";
 
 export interface SaveSmartHubInput {
   id?: string;
@@ -41,19 +42,35 @@ export async function saveSmartHubAction(input: SaveSmartHubInput): Promise<{
     return { error: "Please enter a valid short slug (letters, numbers, dashes)." };
   }
 
+  let inlineGoogleReviewUrl: string | null = null;
+  let helperShortCodeInLinks: string | null = null;
+
   const cleanedLinks: HubLinkItem[] = (input.links || [])
-    .map((l, idx) => ({
-      id: String(l.id || `lnk-${idx}-${Date.now()}`),
-      type: l.type,
-      label: String(l.label || "").trim(),
-      subtitle: String(l.subtitle || "").trim() || undefined,
-      url: String(l.url || "").trim(),
-      highlight: Boolean(l.highlight),
-      qr_image_url:
-        l.type === "upi" && l.qr_image_url?.trim()
-          ? l.qr_image_url.trim()
-          : undefined,
-    }))
+    .map((l, idx) => {
+      const cleanUrl = String(l.url || "").trim();
+      const rawGoogleDest =
+        l.type === "google_review" && l.google_review_url?.trim()
+          ? l.google_review_url.trim()
+          : undefined;
+      if (l.type === "google_review") {
+        if (rawGoogleDest) inlineGoogleReviewUrl = rawGoogleDest;
+        const m = cleanUrl.match(/\/r\/([a-z0-9_-]+)/i);
+        if (m?.[1]) helperShortCodeInLinks = m[1].toLowerCase();
+      }
+      return {
+        id: String(l.id || `lnk-${idx}-${Date.now()}`),
+        type: l.type,
+        label: String(l.label || "").trim(),
+        subtitle: String(l.subtitle || "").trim() || undefined,
+        url: cleanUrl,
+        highlight: Boolean(l.highlight),
+        qr_image_url:
+          l.type === "upi" && l.qr_image_url?.trim()
+            ? l.qr_image_url.trim()
+            : undefined,
+        google_review_url: rawGoogleDest,
+      };
+    })
     .filter(
       (l) =>
         l.label.length > 0 &&
@@ -77,6 +94,7 @@ export async function saveSmartHubAction(input: SaveSmartHubInput): Promise<{
 
   const supabase = createSupabaseAdminClient();
 
+  let savedHub: SmartHub;
   if (input.id) {
     const { data, error } = await supabase
       .from("smart_hubs")
@@ -88,9 +106,7 @@ export async function saveSmartHubAction(input: SaveSmartHubInput): Promise<{
       if (error.code === "23505") return { error: `Slug "${slug}" is already used by another hub.` };
       return { error: error.message };
     }
-    revalidatePath("/hubs");
-    revalidatePath(`/h/${slug}`);
-    return { hub: data as SmartHub };
+    savedHub = data as SmartHub;
   } else {
     const { data, error } = await supabase
       .from("smart_hubs")
@@ -101,10 +117,64 @@ export async function saveSmartHubAction(input: SaveSmartHubInput): Promise<{
       if (error.code === "23505") return { error: `Slug "${slug}" is already used. Pick a different slug.` };
       return { error: error.message };
     }
-    revalidatePath("/hubs");
-    revalidatePath(`/h/${slug}`);
-    return { hub: data as SmartHub };
+    savedHub = data as SmartHub;
   }
+
+  // Auto-sync inline Google Review Destination URL directly to the linked card's review_profiles!
+  if (inlineGoogleReviewUrl) {
+    const normalized = /^https?:\/\//i.test(inlineGoogleReviewUrl)
+      ? inlineGoogleReviewUrl
+      : `https://${inlineGoogleReviewUrl}`;
+    const safeG = sanitizeRedirectUrl(normalized);
+    if (safeG) {
+      let targetProdId: string | null = null;
+      if (helperShortCodeInLinks) {
+        const { data: byCode } = await supabase
+          .from("products")
+          .select("id")
+          .or(`qr_short_code.eq.${helperShortCodeInLinks},nfc_short_code.eq.${helperShortCodeInLinks}`)
+          .limit(1)
+          .maybeSingle();
+        targetProdId = byCode?.id ?? null;
+      }
+      if (!targetProdId) {
+        const { data: byDest } = await supabase
+          .from("products")
+          .select("id")
+          .ilike("destination_url", `%/h/${slug}%`)
+          .limit(1)
+          .maybeSingle();
+        targetProdId = byDest?.id ?? null;
+      }
+      if (targetProdId) {
+        const { data: prof } = await supabase
+          .from("review_profiles")
+          .select("product_id")
+          .eq("product_id", targetProdId)
+          .maybeSingle();
+        if (prof) {
+          await supabase
+            .from("review_profiles")
+            .update({ google_review_url: safeG })
+            .eq("product_id", targetProdId);
+        } else {
+          await supabase.from("review_profiles").insert({
+            product_id: targetProdId,
+            enabled: true,
+            business_name: title,
+            category: "general",
+            google_review_url: safeG,
+          });
+        }
+      }
+    }
+  }
+
+  revalidatePath("/hubs");
+  revalidatePath(`/h/${slug}`);
+  revalidatePath("/portal-admin");
+  revalidatePath("/portal");
+  return { hub: savedHub };
 }
 
 export async function toggleSmartHubActiveAction(id: string, slug: string, isActive: boolean) {
@@ -170,12 +240,19 @@ export async function attachHubToProductAction(productId: string, slug: string) 
     const updatedLinks = rawLinks.map((lnk) => {
       if (lnk.type !== "google_review") return lnk;
       const current = (lnk.url || "").trim();
-      if (current && !current.includes("/r/")) {
+      const explicitDest = (lnk.google_review_url || "").trim();
+      if (explicitDest) {
+        rawGoogleUrlToSave = explicitDest;
+      } else if (current && !current.includes("/r/")) {
         rawGoogleUrlToSave = current;
       }
-      if (current !== helperUrl) {
+      if (current !== helperUrl || (rawGoogleUrlToSave && lnk.google_review_url !== rawGoogleUrlToSave)) {
         hubLinksChanged = true;
-        return { ...lnk, url: helperUrl };
+        return {
+          ...lnk,
+          url: helperUrl,
+          google_review_url: rawGoogleUrlToSave || lnk.google_review_url,
+        };
       }
       return lnk;
     });
@@ -202,7 +279,7 @@ export async function attachHubToProductAction(productId: string, slug: string) 
         category: "general",
         google_review_url: rawGoogleUrlToSave,
       });
-    } else if (rawGoogleUrlToSave && !existingProf.google_review_url) {
+    } else if (rawGoogleUrlToSave) {
       await supabase
         .from("review_profiles")
         .update({ google_review_url: rawGoogleUrlToSave })

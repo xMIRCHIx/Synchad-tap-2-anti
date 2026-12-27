@@ -25,6 +25,8 @@ export interface HubLinkItem {
   highlight?: boolean;
   /** Optional uploaded GPay/PhonePe/Paytm QR PNG/JPG URL (used only when type === "upi") */
   qr_image_url?: string;
+  /** Final Google Review page URL opened on 4-5★ (used when type === "google_review" routes through /r/[code]) */
+  google_review_url?: string;
 }
 
 export interface SmartHub {

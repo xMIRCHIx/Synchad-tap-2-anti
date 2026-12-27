@@ -448,8 +448,11 @@ export async function portalSaveCardSmartHubAction(input: {
   const cleanedLinks: HubLinkItem[] = (input.links || [])
     .map((l, idx) => {
       const rawUrl = String(l.url || "").trim();
+      const explicitDest = String(l.google_review_url || "").trim();
       if (l.type === "google_review") {
-        if (rawUrl && !rawUrl.includes("/r/")) {
+        if (explicitDest) {
+          capturedGoogleUrl = explicitDest;
+        } else if (rawUrl && !rawUrl.includes("/r/")) {
           capturedGoogleUrl = rawUrl;
         }
         return {
@@ -459,6 +462,7 @@ export async function portalSaveCardSmartHubAction(input: {
           subtitle: String(l.subtitle || "").trim() || undefined,
           url: helperUrl,
           highlight: Boolean(l.highlight),
+          google_review_url: capturedGoogleUrl || undefined,
         };
       }
       return {
@@ -500,7 +504,7 @@ export async function portalSaveCardSmartHubAction(input: {
           category: "general",
           google_review_url: safeG,
         });
-      } else if (!existingProf.google_review_url) {
+      } else {
         await supabase
           .from("review_profiles")
           .update({ google_review_url: safeG })

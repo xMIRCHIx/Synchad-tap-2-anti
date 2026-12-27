@@ -96,11 +96,13 @@ function makeDefaultLinks(): HubLinkItem[] {
 export function HubsClient({
   initialHubs,
   products,
+  googleUrlByProduct = {},
   baseUrl,
   tableMissing,
 }: {
   initialHubs: SmartHub[];
   products: MiniProduct[];
+  googleUrlByProduct?: Record<string, string>;
   baseUrl: string;
   tableMissing: boolean;
 }) {
@@ -109,6 +111,7 @@ export function HubsClient({
   const [editingId, setEditingId] = React.useState<string | null>(initialHubs[0]?.id ?? null);
   const [isCreating, setIsCreating] = React.useState(initialHubs.length === 0);
   const [productList, setProductList] = React.useState<MiniProduct[]>(products);
+  const [googleMap, setGoogleMap] = React.useState<Record<string, string>>(googleUrlByProduct);
 
   // Form state
   const [title, setTitle] = React.useState(initialHubs[0]?.title ?? "");
@@ -167,8 +170,13 @@ export function HubsClient({
           setSlug(sanitizeHubSlug(`${prod.product_code}-${prod.name}`));
           setAttachProductId(prod.id);
           const helperUrl = `${cleanBase}/r/${prod.qr_short_code}`;
+          const existingG = googleMap[prod.id] || "";
           setLinks((prev) =>
-            prev.map((l) => (l.type === "google_review" ? { ...l, url: helperUrl } : l))
+            prev.map((l) =>
+              l.type === "google_review"
+                ? { ...l, url: helperUrl, google_review_url: existingG || l.google_review_url }
+                : l
+            )
           );
         }
       }
@@ -915,59 +923,99 @@ export function HubsClient({
                       placeholder={meta.placeholder}
                       className="h-8 font-mono text-[11px]"
                     />
-                    {item.type === "google_review" && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent-soft/50 px-3 py-2 text-[11px]">
-                        <span className="text-foreground">
-                          {linkedProducts[0] ? (
-                            <>
-                              <strong>Smart Review Dashboard Active:</strong> Clicking{" "}
-                              <em>{item.label || "Google Review"}</em> opens{" "}
-                              <code className="font-mono text-accent">
-                                /r/{linkedProducts[0].qr_short_code}
-                              </code>{" "}
-                              first (1–3★ private · 4–5★ AI review + Google)!
-                            </>
-                          ) : (
-                            <>
-                              <strong>Tip:</strong> Attach this hub to an NFC/QR card above (or pick a card →) so clicking Google Review opens your Smart Review Dashboard first!
-                            </>
-                          )}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {linkedProducts[0] ? (
-                            <Link
-                              href={`/portal-admin?productId=${linkedProducts[0].id}&tab=profiles`}
-                              className="inline-flex h-7 items-center gap-1 rounded-full bg-accent px-2.5 text-[10.5px] font-semibold text-white hover:opacity-90"
-                            >
-                              <UserCheck className="h-3 w-3" /> Edit Review &amp; Google Link
-                            </Link>
-                          ) : (
-                            <select
-                              value=""
+                    {item.type === "google_review" && (() => {
+                      const codeMatch = (item.url || "").match(/\/r\/([a-z0-9_-]+)/i);
+                      const cardFromUrl = codeMatch?.[1]
+                        ? productList.find(
+                            (p) =>
+                              p.qr_short_code.toLowerCase() === codeMatch[1].toLowerCase() ||
+                              p.nfc_short_code.toLowerCase() === codeMatch[1].toLowerCase()
+                          ) ?? null
+                        : null;
+                      const matchedCard = linkedProducts[0] ?? cardFromUrl;
+                      const effectiveGoogleDest =
+                        item.google_review_url !== undefined
+                          ? item.google_review_url
+                          : matchedCard
+                            ? googleMap[matchedCard.id] || ""
+                            : "";
+
+                      return (
+                        <div className="space-y-2 rounded-xl border border-accent/25 bg-accent-soft/50 p-3 text-[11px]">
+                          <div>
+                            <label className="mb-1 block font-semibold text-foreground">
+                              Final Destination Google Review URL (opened after 4–5★ AI Review copy):
+                            </label>
+                            <Input
+                              value={effectiveGoogleDest}
                               onChange={(e) => {
-                                const prod = productList.find((p) => p.id === e.target.value);
-                                if (!prod) return;
-                                setAttachProductId(prod.id);
-                                updateLink(item.id, {
-                                  url: `${cleanBase}/r/${prod.qr_short_code}`,
-                                });
-                                toast.success(
-                                  `Linked to ${prod.product_code} Smart Review Page (/r/${prod.qr_short_code})!`
-                                );
+                                const val = e.target.value;
+                                updateLink(item.id, { google_review_url: val });
+                                if (matchedCard) {
+                                  setGoogleMap((prev) => ({ ...prev, [matchedCard.id]: val }));
+                                }
                               }}
-                              className="h-7 rounded-full border border-border-strong bg-surface px-2.5 text-[11px] font-semibold text-foreground"
-                            >
-                              <option value="">Use Card&apos;s Smart Review Page…</option>
-                              {productList.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.product_code} · {p.name}
-                                </option>
-                              ))}
-                            </select>
-                          )}
+                              placeholder="https://g.page/r/.../review  OR  https://search.google.com/local/writereview?placeid=..."
+                              className="h-8 bg-surface font-mono text-[11px]"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                            <span className="text-muted">
+                              {matchedCard ? (
+                                <>
+                                  Step 1: Opens{" "}
+                                  <code className="font-mono text-accent">
+                                    /r/{matchedCard.qr_short_code}
+                                  </code>{" "}
+                                  ({matchedCard.product_code}) → Step 2: 4–5★ opens the Google link above!
+                                </>
+                              ) : (
+                                <>
+                                  Select which NFC/QR card this Hub belongs to so Step 1 opens its Smart Review Dashboard:
+                                </>
+                              )}
+                            </span>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {matchedCard ? (
+                                <Link
+                                  href={`/portal-admin?productId=${matchedCard.id}&tab=profiles`}
+                                  className="inline-flex h-7 items-center gap-1 rounded-full bg-accent px-2.5 text-[10.5px] font-semibold text-white hover:opacity-90"
+                                >
+                                  <UserCheck className="h-3 w-3" /> AI Category &amp; Keywords →
+                                </Link>
+                              ) : (
+                                <select
+                                  value=""
+                                  onChange={(e) => {
+                                    const prod = productList.find((p) => p.id === e.target.value);
+                                    if (!prod) return;
+                                    setAttachProductId(prod.id);
+                                    updateLink(item.id, {
+                                      url: `${cleanBase}/r/${prod.qr_short_code}`,
+                                      google_review_url:
+                                        item.google_review_url || googleMap[prod.id] || "",
+                                    });
+                                    toast.success(
+                                      `Linked to ${prod.product_code} (/r/${prod.qr_short_code})!`
+                                    );
+                                  }}
+                                  className="h-7 rounded-full border border-border-strong bg-surface px-2.5 text-[11px] font-semibold text-foreground"
+                                >
+                                  <option value="">Pick Card (TS-0001…)</option>
+                                  {productList.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.product_code} · {p.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                     {item.type === "upi" && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-indigo-500/35 bg-indigo-500/5 px-2.5 py-2">
                         <div className="flex items-center gap-2 min-w-0">
