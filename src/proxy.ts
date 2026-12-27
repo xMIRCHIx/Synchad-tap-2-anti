@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getCachedSupabaseJwks } from "@/lib/supabase/jwks-cache";
 
 const PUBLIC_PREFIXES = [
   "/q/",
@@ -58,8 +59,9 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // Verify JWT claims once here (refreshes expired access tokens automatically)
-  const { data } = await supabase.auth.getClaims();
+  // Verify JWT claims locally via cached JWKS (<0.2ms WebCrypto, refreshes expired tokens automatically)
+  const jwks = await getCachedSupabaseJwks();
+  const { data } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   const userId = data?.claims?.sub;
 
   if (!userId) {

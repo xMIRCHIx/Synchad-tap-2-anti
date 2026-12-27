@@ -10,8 +10,8 @@ const nextConfig: NextConfig = {
     },
     // Keep visited & background-preloaded pages in client Router Cache for instant 0ms tab switches
     staleTimes: {
-      dynamic: 300,
-      static: 600,
+      dynamic: 600,
+      static: 900,
     },
   },
   async headers() {

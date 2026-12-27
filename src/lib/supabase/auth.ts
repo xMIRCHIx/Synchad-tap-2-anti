@@ -3,11 +3,12 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { createSupabaseServerClient } from "./server";
 import { createSupabaseAdminClient } from "./admin";
+import { getCachedSupabaseJwks } from "./jwks-cache";
 import type { AdminUser, WorkspaceSettings } from "@/types/database";
 import { DEFAULT_QR_CONFIG } from "@/lib/constants";
 
-// Short-lived in-memory caches on warm server instances (eliminates redundant DB hits across tab switches)
-const CACHE_TTL_MS = 60_000;
+// In-memory caches on warm server instances (eliminates redundant DB hits across tab switches)
+const CACHE_TTL_MS = 300_000;
 const g = globalThis as typeof globalThis & {
   __tapsyncAdminCache?: Map<string, { data: AdminUser; exp: number }>;
   __tapsyncSettingsCache?: { data: WorkspaceSettings; exp: number };
@@ -54,8 +55,11 @@ export const getAuthenticatedAdmin = cache(async (): Promise<AdminUser | null> =
     // Fallback to cookie verification outside normal request header context
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.auth.getClaims();
+  const [supabase, jwks] = await Promise.all([
+    createSupabaseServerClient(),
+    getCachedSupabaseJwks(),
+  ]);
+  const { data } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   const userId = data?.claims?.sub;
   if (!userId) return null;
   return await fetchAdminById(userId);
@@ -63,8 +67,11 @@ export const getAuthenticatedAdmin = cache(async (): Promise<AdminUser | null> =
 
 // Strict fresh check for mutations / Server Actions (never trusts proxy header shortcut)
 export async function requireAdmin(): Promise<AdminUser> {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.auth.getClaims();
+  const [supabase, jwks] = await Promise.all([
+    createSupabaseServerClient(),
+    getCachedSupabaseJwks(),
+  ]);
+  const { data } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   const userId = data?.claims?.sub;
   if (!userId) {
     throw new Error("Unauthorized: Admin access required.");

@@ -67,10 +67,13 @@ function revalidateAll() {
   revalidatePath("/");
   revalidatePath("/products");
   revalidatePath("/batches");
+  revalidatePath("/designs");
+  revalidatePath("/sheet-print");
+  revalidatePath("/hubs");
+  revalidatePath("/portal-admin");
   revalidatePath("/customers");
   revalidatePath("/analytics");
   revalidatePath("/print-studio");
-  revalidatePath("/settings");
 }
 
 export async function createProductAction(input: unknown) {
@@ -260,8 +263,9 @@ export async function updateProductDestinationAction(
     await supabase.from("url_change_logs").insert(logs);
   }
 
-  revalidatePath(`/products/${productId}`);
-  revalidateAll();
+  revalidateProductViews(productId);
+  revalidatePath("/hubs");
+  revalidatePath("/portal-admin");
   return { ok: true };
 }
 
@@ -1055,8 +1059,9 @@ export async function resetProductStatsAction(productId: string) {
     .update({ qr_scan_count: 0, nfc_tap_count: 0, last_scanned_at: null })
     .eq("id", productId);
   if (error) return { error: error.message };
-  revalidatePath(`/products/${productId}`);
-  revalidateAll();
+  revalidateProductViews(productId);
+  revalidatePath("/hubs");
+  revalidatePath("/portal-admin");
   return { ok: true };
 }
 

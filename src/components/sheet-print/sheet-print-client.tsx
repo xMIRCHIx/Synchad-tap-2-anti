@@ -97,6 +97,8 @@ interface PrintQueueItem {
   copyIndex: number;
 }
 
+const EMPTY_SHEET_ITEMS: PrintQueueItem[] = [];
+
 export function SheetPrintClient({
   products,
   batches,
@@ -376,7 +378,7 @@ export function SheetPrintClient({
   }, [queue, layout.perSheet]);
 
   const safeSheetIdx = Math.min(currentSheetIdx, Math.max(0, sheets.length - 1));
-  const activeSheetItems = sheets[safeSheetIdx] ?? [];
+  const activeSheetItems = sheets[safeSheetIdx] ?? EMPTY_SHEET_ITEMS;
 
   // Cache QR previews for products currently visible on the active sheet
   const [slotQrUrls, setSlotQrUrls] = React.useState<Record<string, string>>({});
@@ -384,7 +386,12 @@ export function SheetPrintClient({
     let active = true;
     const toRender = activeSheetItems.filter((item) => !item.design.tapOnly);
     if (toRender.length === 0) {
-      setSlotQrUrls({});
+      setSlotQrUrls((prev) => {
+        const keys = Object.keys(prev);
+        if (keys.length === 0) return prev;
+        keys.forEach((k) => URL.revokeObjectURL(prev[k]));
+        return {};
+      });
       return;
     }
 

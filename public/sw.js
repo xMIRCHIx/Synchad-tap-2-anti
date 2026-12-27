@@ -2,7 +2,7 @@
 // Caches ONLY immutable static assets, icons, and the offline fallback page.
 // NEVER intercepts /q/, /n/, /s/, /api/, /login, Server Actions, or cross-origin requests.
 
-const CACHE_NAME = "tapsync-static-v7";
+const CACHE_NAME = "tapsync-static-v8";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -73,10 +73,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Document navigations: always network-first, show branded offline page only if offline
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).catch(() => caches.match(OFFLINE_URL))
-    );
-  }
+  // Do NOT intercept document navigations (`request.mode === "navigate"`):
+  // letting the browser & Next.js router go straight to the network avoids 150-400ms
+  // idle Service Worker boot latency on tab switches and cold opens.
 });

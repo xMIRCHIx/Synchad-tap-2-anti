@@ -80,16 +80,24 @@ export function AppShell({
   const [cmdOpen, setCmdOpen] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
   const [navLoading, setNavLoading] = React.useState(false);
+  const navDelayTimerRef = React.useRef<number | null>(null);
 
   const isDark = mounted && resolvedTheme === "dark";
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
 
   React.useEffect(() => {
     setMounted(true);
+    return () => {
+      if (navDelayTimerRef.current) window.clearTimeout(navDelayTimerRef.current);
+    };
   }, []);
 
-  // Clear instant progress bar as soon as route changes (plus safety fallback timer)
+  // Clear progress bar & pending timer immediately when route settles
   React.useEffect(() => {
+    if (navDelayTimerRef.current) {
+      window.clearTimeout(navDelayTimerRef.current);
+      navDelayTimerRef.current = null;
+    }
     setNavLoading(false);
     setMobileOpen(false);
   }, [pathname]);
@@ -117,7 +125,13 @@ export function AppShell({
 
   const handleNavClick = (href: string) => {
     const cleanTarget = href.split("?")[0];
-    if (cleanTarget !== pathname) setNavLoading(true);
+    if (cleanTarget !== pathname) {
+      if (navDelayTimerRef.current) window.clearTimeout(navDelayTimerRef.current);
+      // Only show top bar if a transition actually takes >160ms (cached routes switch in 0ms with zero loading flash)
+      navDelayTimerRef.current = window.setTimeout(() => {
+        setNavLoading(true);
+      }, 160);
+    }
     setMobileOpen(false);
   };
 
@@ -167,6 +181,7 @@ export function AppShell({
       >
         <Link
           href="/"
+          prefetch={true}
           onClick={() => handleNavClick("/")}
           className="group flex items-center gap-2.5 overflow-hidden"
         >
@@ -209,7 +224,7 @@ export function AppShell({
           <Link
             key={item.href}
             href={item.href}
-            prefetch={false}
+            prefetch={true}
             onClick={() => handleNavClick(item.href)}
             title={collapsed && !isMobile ? item.label : undefined}
             className={cn(
@@ -440,6 +455,7 @@ export function AppShell({
 
             <Link
               href="/products?new=1"
+              prefetch={true}
               className="bento-hero hidden h-9.5 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white transition-all hover:opacity-95 active:scale-95 md:inline-flex"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -493,7 +509,7 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={false}
+                prefetch={true}
                 onClick={() => handleNavClick(item.href)}
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium active:scale-95",
